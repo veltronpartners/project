@@ -55,7 +55,7 @@ const NAV_ITEMS: { label: string; href: string; icon: typeof LayoutDashboard; mo
   { label: "Calendar & Meetings", href: "/calendar", icon: CalendarDays, module: "calendar" },
   { label: "Chat", href: "/chat", icon: MessageCircle, module: "dashboard" },
   { label: "Signatures & Contracts", href: "/signatures", icon: PenSquare, module: "compliance" },
-  { label: "Forms", href: "/forms", icon: ClipboardEdit, module: "intake" },
+  { label: "Forms", href: "/forms", icon: ClipboardEdit, module: "forms" },
   { label: "HR", href: "/hr", icon: UserCog, module: "hr" },
   { label: "Finance", href: "/finance", icon: Wallet, module: "finance" },
   { label: "Compliance", href: "/compliance", icon: ShieldCheck, module: "compliance" },

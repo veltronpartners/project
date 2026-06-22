@@ -23,7 +23,7 @@ function answersToNoteText(schema: FormSchema, answers: Record<string, unknown>)
 
 export async function declineLead(submissionId: string, formId: string) {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return;
+  if (!canEdit(user.role, "forms")) return;
 
   const supabase = await createClient();
   await supabase
@@ -37,7 +37,7 @@ export async function declineLead(submissionId: string, formId: string) {
 
 export async function moveLeadToIntake(submissionId: string, formId: string): Promise<{ error?: string }> {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return { error: "You don't have permission to do this." };
+  if (!canEdit(user.role, "forms")) return { error: "You don't have permission to do this." };
 
   const supabase = await createClient();
   const { data: submission } = await supabase

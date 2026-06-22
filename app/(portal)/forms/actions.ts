@@ -23,7 +23,7 @@ export async function saveForm(
   formData: FormData,
 ): Promise<FormState> {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) {
+  if (!canEdit(user.role, "forms")) {
     return { error: "Only a Director or Veltron Lead can build forms." };
   }
 
@@ -85,7 +85,7 @@ export async function saveForm(
 
 export async function setFormStatus(formId: string, status: "draft" | "active" | "archived") {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return;
+  if (!canEdit(user.role, "forms")) return;
   const supabase = await createClient();
   await supabase.from("forms").update({ status }).eq("id", formId);
   await logAudit({ actorId: user.id, action: "updated", resourceType: "form", resourceId: formId, newValue: { status } });
@@ -95,7 +95,7 @@ export async function setFormStatus(formId: string, status: "draft" | "active" |
 
 export async function duplicateForm(formId: string) {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return;
+  if (!canEdit(user.role, "forms")) return;
   const supabase = await createClient();
   const { data: original } = await supabase.from("forms").select("*").eq("id", formId).maybeSingle();
   if (!original) return;
@@ -124,7 +124,7 @@ const assignSchema = z.object({
 
 export async function assignForm(formId: string, _prevState: FormState, formData: FormData): Promise<FormState> {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return { error: "You don't have permission to assign forms." };
+  if (!canEdit(user.role, "forms")) return { error: "You don't have permission to assign forms." };
 
   const parsed = assignSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form for errors." };
@@ -171,7 +171,7 @@ export async function reviewSubmission(
   flagNote?: string,
 ) {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return;
+  if (!canEdit(user.role, "forms")) return;
 
   const supabase = await createClient();
   await supabase

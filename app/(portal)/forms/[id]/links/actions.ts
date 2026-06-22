@@ -3,15 +3,18 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
 import { canEdit } from "@/lib/permissions";
 import { generateLinkToken } from "@/lib/leads/link-flow";
-import { getMailboxCredentials } from "@/app/(portal)/email/actions";
+import { decrypt } from "@/lib/encryption";
 import { sendMail } from "@/lib/mail/smtp";
 
-export type FormState = { error?: string; success?: string } | undefined;
+export type FormState = { error?: string; success?: string; linkId?: string } | undefined;
 export type SendEmailState = { error?: string; success?: boolean } | undefined;
+
+const SENDER_MAILBOX = "partnerships@veltronpartners.com";
 
 const generateSchema = z.object({
   recipient_name: z.string().optional(),
@@ -21,7 +24,7 @@ const generateSchema = z.object({
 
 export async function generateFormLink(formId: string, _prevState: FormState, formData: FormData): Promise<FormState> {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return { error: "You don't have permission to generate form links." };
+  if (!canEdit(user.role, "forms")) return { error: "You don't have permission to generate form links." };
 
   const parsed = generateSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form for errors." };
@@ -30,15 +33,19 @@ export async function generateFormLink(formId: string, _prevState: FormState, fo
   const expiresAt = new Date(Date.now() + parsed.data.expires_in_days * 24 * 60 * 60 * 1000);
 
   const supabase = await createClient();
-  const { error } = await supabase.from("form_link_tokens").insert({
-    form_id: formId,
-    token,
-    recipient_name: parsed.data.recipient_name || null,
-    recipient_email: parsed.data.recipient_email || null,
-    created_by: user.id,
-    expires_at: expiresAt.toISOString(),
-  });
-  if (error) return { error: "Couldn't generate the link: " + error.message };
+  const { data: inserted, error } = await supabase
+    .from("form_link_tokens")
+    .insert({
+      form_id: formId,
+      token,
+      recipient_name: parsed.data.recipient_name || null,
+      recipient_email: parsed.data.recipient_email || null,
+      created_by: user.id,
+      expires_at: expiresAt.toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error || !inserted) return { error: "Couldn't generate the link: " + (error?.message ?? "") };
 
   await logAudit({
     actorId: user.id,
@@ -48,12 +55,12 @@ export async function generateFormLink(formId: string, _prevState: FormState, fo
   });
 
   revalidatePath(`/forms/${formId}/links`);
-  return { success: token };
+  return { success: token, linkId: inserted.id };
 }
 
 export async function revokeFormLink(linkId: string, formId: string) {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return;
+  if (!canEdit(user.role, "forms")) return;
 
   const supabase = await createClient();
   await supabase.from("form_link_tokens").update({ status: "revoked" }).eq("id", linkId).eq("status", "active");
@@ -62,14 +69,9 @@ export async function revokeFormLink(linkId: string, formId: string) {
   revalidatePath(`/forms/${formId}/links`);
 }
 
-export async function sendFormLinkEmail(
-  linkId: string,
-  formId: string,
-  fromMailbox: string,
-  origin: string,
-): Promise<SendEmailState> {
+export async function sendFormLinkEmail(linkId: string, formId: string, origin: string): Promise<SendEmailState> {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) return { error: "You don't have permission to send form links." };
+  if (!canEdit(user.role, "forms")) return { error: "You don't have permission to send form links." };
 
   const supabase = await createClient();
   const [{ data: link }, { data: form }] = await Promise.all([
@@ -80,8 +82,23 @@ export async function sendFormLinkEmail(
   if (!link.recipient_email) return { error: "This link has no recipient email on file." };
   if (link.status !== "active") return { error: "This link is no longer active." };
 
-  const creds = await getMailboxCredentials(fromMailbox);
-  if (!creds) return { error: "You don't have access to send from that mailbox." };
+  const admin = createAdminClient();
+  const { data: mailbox } = await admin
+    .from("mailbox_connections")
+    .select("*")
+    .eq("email_address", SENDER_MAILBOX)
+    .eq("is_connected", true)
+    .maybeSingle();
+  if (!mailbox) return { error: `${SENDER_MAILBOX} isn't connected — connect it under Settings → Email Accounts.` };
+
+  const creds = {
+    host: mailbox.imap_host,
+    port: mailbox.imap_port,
+    smtpHost: mailbox.smtp_host,
+    smtpPort: mailbox.smtp_port,
+    email: mailbox.email_address,
+    password: decrypt(mailbox.encrypted_password),
+  };
 
   const url = `${origin}/respond/${link.token}`;
   const greeting = link.recipient_name ? `Hi ${link.recipient_name},` : "Hi,";

@@ -19,7 +19,7 @@ export default async function EditFormPage({
   const { data: form } = await supabase.from("forms").select("*").eq("id", id).maybeSingle();
   if (!form) notFound();
 
-  const editable = canEdit(user.role, "intake");
+  const editable = canEdit(user.role, "forms");
 
   return (
     <div className="max-w-3xl space-y-6">

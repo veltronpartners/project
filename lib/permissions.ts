@@ -4,6 +4,7 @@ export type Module =
   | "dashboard"
   | "portfolio"
   | "intake"
+  | "forms"
   | "decisions"
   | "projects"
   | "contacts"
@@ -64,6 +65,16 @@ const MATRIX: Record<Module, Record<Role, AccessLevel>> = {
     compliance_officer: "read",
     secretary: "read",
     staff: "none",
+  },
+  forms: {
+    director: "full",
+    veltron_lead: "own",
+    partnerships_officer: "full",
+    finance_officer: "none",
+    hr_officer: "none",
+    compliance_officer: "read",
+    secretary: "read",
+    staff: "own",
   },
   decisions: {
     director: "full",

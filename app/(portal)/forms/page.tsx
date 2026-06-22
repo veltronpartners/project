@@ -10,7 +10,7 @@ import type { FormRecord } from "@/types";
 
 export default async function FormsListPage() {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake") && user.role !== "director") redirect("/dashboard");
+  if (!canEdit(user.role, "forms") && user.role !== "director") redirect("/dashboard");
 
   const supabase = await createClient();
   const [{ data: forms }, { data: assignmentCounts }] = await Promise.all([

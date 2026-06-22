@@ -52,7 +52,7 @@ export default async function SubmissionDetailPage({
       ) : (
         <>
           <SubmissionAnswers schema={(form as FormRecord).schema} answers={submission.answers} />
-          {canEdit(user.role, "intake") && submission.is_complete && assignment.status === "submitted" && (
+          {canEdit(user.role, "forms") && submission.is_complete && assignment.status === "submitted" && (
             <ReviewButtons submissionId={submission.id} assignmentId={assignment.id} />
           )}
         </>

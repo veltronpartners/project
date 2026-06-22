@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { generateFormLink, type FormState } from "./actions";
+import { generateFormLink, sendFormLinkEmail, type FormState } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,10 @@ export function GenerateLinkForm({ formId, origin }: { formId: string; origin: s
   const action = generateFormLink.bind(null, formId);
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, undefined);
   const [copied, setCopied] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
   const generatedUrl = state?.success ? `${origin}/respond/${state.success}` : null;
 
@@ -18,6 +22,16 @@ export function GenerateLinkForm({ formId, origin }: { formId: string; origin: s
     await navigator.clipboard.writeText(generatedUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function sendNow() {
+    if (!state?.linkId) return;
+    setSending(true);
+    setSendError(null);
+    const result = await sendFormLinkEmail(state.linkId, formId, origin);
+    setSending(false);
+    if (result?.error) setSendError(result.error);
+    else setSent(true);
   }
 
   return (
@@ -34,7 +48,14 @@ export function GenerateLinkForm({ formId, origin }: { formId: string; origin: s
         </div>
         <div className="space-y-2">
           <Label htmlFor="recipient_email">Recipient email</Label>
-          <Input id="recipient_email" name="recipient_email" type="email" placeholder="For your reference" />
+          <Input
+            id="recipient_email"
+            name="recipient_email"
+            type="email"
+            placeholder="Fill in to send directly"
+            value={recipientEmail}
+            onChange={(e) => setRecipientEmail(e.target.value)}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="expires_in_days">Expires in (days) *</Label>
@@ -47,11 +68,19 @@ export function GenerateLinkForm({ formId, origin }: { formId: string; origin: s
       </Button>
 
       {generatedUrl && (
-        <div className="flex items-center gap-2 rounded-md bg-muted/40 p-3">
-          <code className="flex-1 truncate text-xs">{generatedUrl}</code>
-          <Button type="button" variant="outline" size="sm" onClick={copyLink}>
-            {copied ? "Copied!" : "Copy"}
-          </Button>
+        <div className="space-y-2 rounded-md bg-muted/40 p-3">
+          <div className="flex items-center gap-2">
+            <code className="flex-1 truncate text-xs">{generatedUrl}</code>
+            <Button type="button" variant="outline" size="sm" onClick={copyLink}>
+              {copied ? "Copied!" : "Copy"}
+            </Button>
+            {recipientEmail && (
+              <Button type="button" size="sm" disabled={sending || sent} onClick={sendNow}>
+                {sending ? "Sending…" : sent ? "Sent!" : "Send Email"}
+              </Button>
+            )}
+          </div>
+          {sendError && <p className="text-xs text-danger">{sendError}</p>}
         </div>
       )}
     </form>

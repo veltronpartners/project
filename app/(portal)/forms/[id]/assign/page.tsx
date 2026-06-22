@@ -11,7 +11,7 @@ export default async function AssignFormPage({
 }) {
   const { id } = await params;
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) redirect(`/forms/${id}`);
+  if (!canEdit(user.role, "forms")) redirect(`/forms/${id}`);
 
   const supabase = await createClient();
   const { data: form } = await supabase.from("forms").select("id, title").eq("id", id).maybeSingle();

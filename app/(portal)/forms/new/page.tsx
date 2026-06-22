@@ -5,7 +5,7 @@ import { FormBuilder } from "@/components/forms/FormBuilder";
 
 export default async function NewFormPage() {
   const user = await getCurrentStaffUser();
-  if (!canEdit(user.role, "intake")) redirect("/forms");
+  if (!canEdit(user.role, "forms")) redirect("/forms");
 
   return (
     <div className="max-w-3xl space-y-6">

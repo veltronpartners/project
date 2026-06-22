@@ -22,24 +22,17 @@ export default async function FormLinksPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const user = await getCurrentStaffUser();
+  await getCurrentStaffUser();
   const supabase = await createClient();
 
   const { data: form } = await supabase.from("forms").select("id, title").eq("id", id).maybeSingle();
   if (!form) notFound();
 
-  const [{ data: links }, { data: ownMailboxes }, { data: sharedAccess }] = await Promise.all([
-    supabase.from("form_link_tokens").select("*").eq("form_id", id).order("created_at", { ascending: false }),
-    supabase.from("mailbox_connections").select("email_address").eq("user_id", user.id).eq("is_connected", true),
-    supabase.from("shared_mailbox_access").select("mailbox_email").eq("user_id", user.id),
-  ]);
-
-  const mailboxes = [
-    ...new Set([
-      ...(ownMailboxes ?? []).map((m) => m.email_address),
-      ...(sharedAccess ?? []).map((s) => s.mailbox_email),
-    ]),
-  ];
+  const { data: links } = await supabase
+    .from("form_link_tokens")
+    .select("*")
+    .eq("form_id", id)
+    .order("created_at", { ascending: false });
 
   const headersList = await headers();
   const host = headersList.get("host") ?? "localhost:3000";
@@ -83,12 +76,11 @@ export default async function FormLinksPage({
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex items-center gap-2">
-                      {link.status === "active" && link.recipient_email && mailboxes.length > 0 && (
+                      {link.status === "active" && link.recipient_email && (
                         <SendLinkEmailButton
                           linkId={link.id}
                           formId={id}
                           origin={origin}
-                          mailboxes={mailboxes}
                           resend={Boolean(link.email_sent_at)}
                         />
                       )}
