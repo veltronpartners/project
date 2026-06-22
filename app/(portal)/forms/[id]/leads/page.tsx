@@ -30,6 +30,7 @@ export default async function FormLeadsPage({
     .from("lead_form_submissions")
     .select("*")
     .eq("form_id", id)
+    .in("payment_status", ["not_required", "paid"])
     .order("created_at", { ascending: false });
 
   const rows = (leads ?? []) as LeadFormSubmission[];
@@ -55,9 +56,16 @@ export default async function FormLeadsPage({
                     Submitted {lead.submitted_at ? new Date(lead.submitted_at).toLocaleString() : "—"}
                   </p>
                 </div>
-                <Badge className={`border-0 capitalize ${DECISION_STYLES[lead.review_decision]}`}>
-                  {lead.review_decision.replace("_", " ")}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {lead.payment_status === "paid" && lead.amount_kobo && (
+                    <Badge variant="outline" className="text-xs">
+                      Paid ₦{(lead.amount_kobo / 100).toLocaleString()}
+                    </Badge>
+                  )}
+                  <Badge className={`border-0 capitalize ${DECISION_STYLES[lead.review_decision]}`}>
+                    {lead.review_decision.replace("_", " ")}
+                  </Badge>
+                </div>
               </div>
 
               <details className="mt-3">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { submitLeadResponse, uploadLeadFile, viewLeadFile, type SubmitState } from "./actions";
+import { submitLeadResponse, initiatePayment, uploadLeadFile, viewLeadFile, type SubmitState } from "./actions";
 import type { FormAnswers } from "@/lib/forms/schema";
 import type { FormRecord } from "@/types";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { FieldInput, type FieldValue } from "@/components/forms/FieldInput";
 
 export function LeadFormFiller({ token, form }: { token: string; form: FormRecord }) {
-  const action = submitLeadResponse.bind(null, token);
+  const isOnboarding = form.form_type === "onboarding";
+  const action = (isOnboarding ? initiatePayment : submitLeadResponse).bind(null, token);
   const [state, formAction, pending] = useActionState<SubmitState, FormData>(action, undefined);
   const [answers, setAnswers] = useState<FormAnswers>({});
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -49,6 +50,14 @@ export function LeadFormFiller({ token, form }: { token: string; form: FormRecor
   return (
     <form action={formAction} onSubmit={handleSubmit} className="space-y-8">
       <input type="hidden" name="answers" value={JSON.stringify(answers)} />
+
+      {isOnboarding && (
+        <div className="rounded-md border border-veltron-gold/30 bg-veltron-gold-muted/40 p-4 text-sm">
+          This application requires a non-refundable ₦25,000 onboarding fee. After you fill out the form below,
+          you&apos;ll be taken to a secure payment page — your application is only submitted once payment is
+          confirmed.
+        </div>
+      )}
 
       <div className="space-y-4 rounded-md border border-border p-4">
         <h3 className="font-heading text-sm font-semibold">About you</h3>
@@ -97,7 +106,13 @@ export function LeadFormFiller({ token, form }: { token: string; form: FormRecor
       {(validationError || state?.error) && <p className="text-sm text-danger">{validationError ?? state?.error}</p>}
 
       <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Submitting…" : "Submit"}
+        {pending
+          ? isOnboarding
+            ? "Starting payment…"
+            : "Submitting…"
+          : isOnboarding
+            ? "Continue to Payment (₦25,000)"
+            : "Submit"}
       </Button>
     </form>
   );

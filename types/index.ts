@@ -317,6 +317,9 @@ export interface LeadFormSubmission {
   reviewed_by: string | null;
   reviewed_at: string | null;
   linked_engagement_id: string | null;
+  payment_status: "not_required" | "pending" | "paid" | "failed";
+  payment_reference: string | null;
+  amount_kobo: number | null;
   created_at: string;
 }
 

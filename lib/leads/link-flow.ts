@@ -1,6 +1,9 @@
 import "server-only";
 import { randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { initializeTransaction, verifyTransaction } from "@/lib/payments/paystack";
+
+export const ONBOARDING_FEE_KOBO = 2_500_000; // ₦25,000
 
 export function generateLinkToken(): string {
   return randomBytes(24).toString("hex");
@@ -95,4 +98,85 @@ export async function recordLeadSubmission(params: {
     .eq("id", found.link.id);
 
   return { ok: true };
+}
+
+/** Onboarding forms require payment before the submission counts as complete.
+ * Creates a pending submission, starts a Paystack transaction, and returns
+ * the URL to redirect the respondent to. The link itself stays "active" so
+ * they can retry if the payment fails or is abandoned. */
+export async function initiateOnboardingPayment(params: {
+  token: string;
+  respondentName: string;
+  respondentEmail: string;
+  respondentCompany?: string;
+  answers: Record<string, unknown>;
+  origin: string;
+}): Promise<{ ok: true; redirectUrl: string } | { ok: false; error: string }> {
+  const admin = createAdminClient();
+  const found = await getFormLinkByToken(params.token);
+  if (!found.usable) return { ok: false, error: "This link is no longer active." };
+
+  const reference = `onboard_${found.link.id}_${randomBytes(8).toString("hex")}`;
+
+  const { data: submission, error } = await admin
+    .from("lead_form_submissions")
+    .insert({
+      token_id: found.link.id,
+      form_id: found.form.id,
+      respondent_name: params.respondentName,
+      respondent_email: params.respondentEmail,
+      respondent_company: params.respondentCompany || null,
+      answers: params.answers,
+      submitted_at: null,
+      payment_status: "pending",
+      payment_reference: reference,
+      amount_kobo: ONBOARDING_FEE_KOBO,
+    })
+    .select("id")
+    .single();
+  if (error || !submission) return { ok: false, error: "Couldn't start your application: " + (error?.message ?? "") };
+
+  const result = await initializeTransaction({
+    email: params.respondentEmail,
+    amountKobo: ONBOARDING_FEE_KOBO,
+    reference,
+    callbackUrl: `${params.origin}/respond/${params.token}/payment-callback`,
+    metadata: { submissionId: submission.id, tokenId: found.link.id },
+  });
+  if (!result.ok) return { ok: false, error: result.error };
+
+  return { ok: true, redirectUrl: result.authorizationUrl };
+}
+
+/** Verifies a Paystack reference and, if successful, finalizes the
+ * submission (sets submitted_at, marks the link submitted). Safe to call
+ * more than once for the same reference — already-paid rows are left alone. */
+export async function confirmOnboardingPayment(
+  reference: string,
+): Promise<{ status: "paid" | "failed" | "not_found" }> {
+  const admin = createAdminClient();
+  const { data: submission } = await admin
+    .from("lead_form_submissions")
+    .select("id, token_id, payment_status")
+    .eq("payment_reference", reference)
+    .maybeSingle();
+  if (!submission) return { status: "not_found" };
+  if (submission.payment_status === "paid") return { status: "paid" };
+
+  const result = await verifyTransaction(reference);
+  if (!result.ok || !result.success) {
+    await admin.from("lead_form_submissions").update({ payment_status: "failed" }).eq("id", submission.id);
+    return { status: "failed" };
+  }
+
+  await admin
+    .from("lead_form_submissions")
+    .update({ payment_status: "paid", submitted_at: new Date().toISOString() })
+    .eq("id", submission.id);
+  await admin
+    .from("form_link_tokens")
+    .update({ status: "submitted", submission_id: submission.id })
+    .eq("id", submission.token_id);
+
+  return { status: "paid" };
 }
