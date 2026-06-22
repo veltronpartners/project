@@ -300,6 +300,7 @@ export interface FormLinkToken {
   expires_at: string;
   status: "active" | "submitted" | "expired" | "revoked";
   submission_id: string | null;
+  email_sent_at: string | null;
   created_at: string;
 }
 
