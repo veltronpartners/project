@@ -774,3 +774,120 @@ export interface PartnerNotification {
   is_read: boolean;
   created_at: string;
 }
+
+export interface JobOpening {
+  id: string;
+  ref_number: string | null;
+  title: string;
+  department: string | null;
+  hiring_manager_id: string | null;
+  headcount: number;
+  status: "open" | "on_hold" | "filled" | "closed";
+  description: string | null;
+  opened_date: string | null;
+  target_close_date: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Candidate {
+  id: string;
+  ref_number: string | null;
+  job_opening_id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  resume_url: string | null;
+  source: "referral" | "job_board" | "agency" | "direct" | "other" | null;
+  current_stage: number;
+  outcome: "hired" | "rejected" | "withdrawn" | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CandidateNote {
+  id: string;
+  candidate_id: string;
+  stage: number;
+  author_id: string | null;
+  note_text: string;
+  created_at: string;
+}
+
+export interface PerformanceReviewCycle {
+  id: string;
+  name: string;
+  cadence: "quarterly" | "biannual";
+  period_start: string;
+  period_end: string;
+  status: "draft" | "active" | "closed";
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface PerformanceReview {
+  id: string;
+  cycle_id: string;
+  user_id: string;
+  reviewer_id: string | null;
+  status: "pending" | "in_progress" | "complete";
+  overall_rating: number | null;
+  strengths: string | null;
+  areas_for_improvement: string | null;
+  reviewer_comments: string | null;
+  employee_comments: string | null;
+  submitted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmployeeGoal {
+  id: string;
+  user_id: string;
+  cycle_id: string | null;
+  title: string;
+  description: string | null;
+  target_value: number | null;
+  current_value: number | null;
+  unit: string | null;
+  status: "not_started" | "in_progress" | "complete" | "at_risk";
+  due_date: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayrollInfo {
+  id: string;
+  user_id: string;
+  salary_amount: number | null;
+  salary_currency: string;
+  pay_frequency: "monthly" | "biweekly" | "weekly" | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_account_name: string | null;
+  tax_id: string | null;
+  pension_id: string | null;
+  updated_at: string;
+}
+
+export interface StaffComplianceItem {
+  id: string;
+  user_id: string;
+  item_type: "id_document" | "work_permit" | "contract" | "nda" | "certification" | "other";
+  title: string;
+  issue_date: string | null;
+  expiry_date: string | null;
+  file_url: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface PolicyAcknowledgment {
+  id: string;
+  user_id: string;
+  kb_article_id: string;
+  acknowledged_at: string;
+}
