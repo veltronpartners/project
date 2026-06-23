@@ -8,7 +8,23 @@ import { Button } from "@/components/ui/button";
 
 export default async function HrOverviewPage() {
   const user = await getCurrentStaffUser();
-  if (!hasAccess(user.role, "hr") || user.role === "staff") redirect("/dashboard");
+  if (!hasAccess(user.role, "hr")) redirect("/dashboard");
+
+  if (user.role === "staff") {
+    return (
+      <div className="space-y-6">
+        <h1 className="font-heading text-2xl font-semibold">HR</h1>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href="/hr/leave">My Leave</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/hr/goals">My Goals</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const supabase = await createClient();
   const [{ count: staffCount }, { count: pendingOnboarding }, { count: pendingLeave }] = await Promise.all([
