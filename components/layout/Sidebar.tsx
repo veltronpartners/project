@@ -26,6 +26,7 @@ import {
   MessageCircle,
   ClipboardEdit,
   Menu,
+  HelpCircle,
 } from "lucide-react";
 import type { Role } from "@/types";
 import { hasAccess, type Module } from "@/lib/permissions";
@@ -66,6 +67,7 @@ const NAV_ITEMS: { label: string; href: string; icon: typeof LayoutDashboard; mo
   { label: "Reports", href: "/reports", icon: BarChart3, module: "reports" },
   { label: "Approvals", href: "/approvals", icon: CheckSquare, module: "admin" },
   { label: "Settings", href: "/settings", icon: Settings, module: "admin" },
+  { label: "Manual", href: "/manual", icon: HelpCircle, module: "dashboard" },
 ];
 
 const STORAGE_KEY = "veltron-sidebar-collapsed";
