@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
-import { listFolders, listMessages, fetchRawMessage } from "@/lib/mail/imap";
+import { listFolders, listMessages, fetchRawMessage, setMessageFlag } from "@/lib/mail/imap";
 import { parseMessage } from "@/lib/mail/parser";
 import { sanitizeEmailHtml } from "@/lib/mail/sanitize";
 import { getMailboxCredentials } from "./actions";
@@ -88,6 +88,12 @@ export default async function EmailPage({
   if (activeUid) {
     const raw = await fetchRawMessage(creds, activeFolder, activeUid);
     if (raw) activeMessage = await parseMessage(raw);
+
+    const summary = messages.find((m) => m.uid === activeUid);
+    if (summary && !summary.seen) {
+      await setMessageFlag(creds, activeFolder, activeUid, "\\Seen", true);
+      summary.seen = true;
+    }
   }
 
   return (

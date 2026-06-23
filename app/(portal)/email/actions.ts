@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { decrypt } from "@/lib/encryption";
 import { logAudit } from "@/lib/audit";
-import { setMessageFlag, moveMessage as imapMoveMessage, type MailAccountCredentials } from "@/lib/mail/imap";
+import { setMessageFlag, moveMessage as imapMoveMessage, listFolders, type MailAccountCredentials } from "@/lib/mail/imap";
 import { sendMail } from "@/lib/mail/smtp";
 
 export type FormState = { error?: string } | undefined;
@@ -93,10 +93,19 @@ export async function markAsRead(mailboxEmail: string, folder: string, uid: numb
   revalidatePath("/email");
 }
 
+/** Mail servers vary in how they nest special folders (e.g. "Archive" vs
+ * "INBOX.Archive"). Resolve the real path by name instead of assuming. */
+async function resolveFolderPath(creds: MailAccountCredentials, name: string): Promise<string | null> {
+  const folders = await listFolders(creds);
+  return folders.find((f) => f.name.toLowerCase() === name.toLowerCase())?.path ?? null;
+}
+
 export async function archiveMessage(mailboxEmail: string, folder: string, uid: number) {
   const creds = await getMailboxCredentials(mailboxEmail);
   if (!creds) return;
-  await imapMoveMessage(creds, folder, uid, "Archive");
+  const destination = await resolveFolderPath(creds, "Archive");
+  if (!destination) return;
+  await imapMoveMessage(creds, folder, uid, destination);
   revalidatePath("/email");
 }
 
@@ -104,7 +113,9 @@ export async function deleteMessage(mailboxEmail: string, folder: string, uid: n
   const user = await getCurrentStaffUser();
   const creds = await getMailboxCredentials(mailboxEmail);
   if (!creds) return;
-  await imapMoveMessage(creds, folder, uid, "Trash");
+  const destination = await resolveFolderPath(creds, "Trash");
+  if (!destination) return;
+  await imapMoveMessage(creds, folder, uid, destination);
 
   await logAudit({
     actorId: user.id,
