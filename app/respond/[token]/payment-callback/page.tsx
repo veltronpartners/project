@@ -21,7 +21,7 @@ export default async function PaymentCallbackPage({
           <>
             <h1 className="font-heading text-2xl font-semibold text-success">Payment received</h1>
             <p className="mt-3 text-sm text-text-muted">
-              Thank you — your ₦25,000 onboarding payment was successful and your application has been submitted.
+              Thank you — your ₦100,000 onboarding payment was successful and your application has been submitted.
               Someone from Veltron Partners will review it and follow up.
             </p>
           </>

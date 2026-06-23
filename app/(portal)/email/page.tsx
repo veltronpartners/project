@@ -13,6 +13,16 @@ import { ComposeDialog } from "@/components/email/ComposeDialog";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { Button } from "@/components/ui/button";
 
+function extractEmailAddress(text: string): string {
+  const match = text.match(/<([^>]+)>/);
+  return match ? match[1] : text;
+}
+
+function quoteBody(message: { from: string; date: string; text: string | null }): string {
+  const quoted = (message.text ?? "").split("\n").map((line) => `> ${line}`).join("\n");
+  return `\n\nOn ${new Date(message.date).toLocaleString()}, ${message.from} wrote:\n${quoted}`;
+}
+
 export default async function EmailPage({
   searchParams,
 }: {
@@ -132,6 +142,29 @@ export default async function EmailPage({
               <p>From: {activeMessage.from}</p>
               <p>To: {activeMessage.to}</p>
               <p>{new Date(activeMessage.date).toLocaleString()}</p>
+            </div>
+            <div className="flex gap-2">
+              <ComposeDialog
+                mailboxes={mailboxes}
+                defaultFrom={activeMailbox}
+                title="Reply"
+                trigger={<Button variant="outline" size="sm">Reply</Button>}
+                prefill={{
+                  to: extractEmailAddress(activeMessage.from),
+                  subject: activeMessage.subject.toLowerCase().startsWith("re:") ? activeMessage.subject : `Re: ${activeMessage.subject}`,
+                  body: quoteBody(activeMessage),
+                }}
+              />
+              <ComposeDialog
+                mailboxes={mailboxes}
+                defaultFrom={activeMailbox}
+                title="Forward"
+                trigger={<Button variant="outline" size="sm">Forward</Button>}
+                prefill={{
+                  subject: activeMessage.subject.toLowerCase().startsWith("fwd:") ? activeMessage.subject : `Fwd: ${activeMessage.subject}`,
+                  body: quoteBody(activeMessage),
+                }}
+              />
             </div>
             {activeMessage.html ? (
               <div

@@ -25,22 +25,24 @@ export function ComposeDialog({
   mailboxes,
   defaultFrom,
   prefill,
+  trigger,
+  title = "New message",
 }: {
   mailboxes: string[];
   defaultFrom: string;
   prefill?: { to?: string; subject?: string; body?: string };
+  trigger?: React.ReactNode;
+  title?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<FormState, FormData>(sendEmail, undefined);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>Compose</Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button>Compose</Button>}</DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>New message</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <form action={formAction} className="space-y-3">
           {mailboxes.length > 1 ? (

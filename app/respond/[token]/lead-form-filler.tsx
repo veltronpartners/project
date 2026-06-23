@@ -53,7 +53,7 @@ export function LeadFormFiller({ token, form }: { token: string; form: FormRecor
 
       {isOnboarding && (
         <div className="rounded-md border border-veltron-gold/30 bg-veltron-gold-muted/40 p-4 text-sm">
-          This application requires a non-refundable ₦25,000 onboarding fee. After you fill out the form below,
+          This application requires a non-refundable ₦100,000 onboarding fee. After you fill out the form below,
           you&apos;ll be taken to a secure payment page — your application is only submitted once payment is
           confirmed.
         </div>
@@ -111,7 +111,7 @@ export function LeadFormFiller({ token, form }: { token: string; form: FormRecor
             ? "Starting payment…"
             : "Submitting…"
           : isOnboarding
-            ? "Continue to Payment (₦25,000)"
+            ? "Continue to Payment (₦100,000)"
             : "Submit"}
       </Button>
     </form>

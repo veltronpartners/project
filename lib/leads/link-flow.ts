@@ -3,7 +3,7 @@ import { randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { initializeTransaction, verifyTransaction } from "@/lib/payments/paystack";
 
-export const ONBOARDING_FEE_KOBO = 2_500_000; // ₦25,000
+export const ONBOARDING_FEE_KOBO = 10_000_000; // ₦100,000
 
 export function generateLinkToken(): string {
   return randomBytes(24).toString("hex");

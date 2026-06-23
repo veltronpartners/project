@@ -13,6 +13,7 @@ import {
 import { signOut } from "@/lib/auth/actions";
 import { PartnerMobileNav } from "@/components/partner/PartnerSidebar";
 import { PartnerNotificationBell } from "@/components/partner/PartnerNotificationBell";
+import { BackButton } from "@/components/layout/BackButton";
 import type { PartnerContact, PartnerNotification } from "@/types";
 
 function initials(name: string) {
@@ -35,6 +36,7 @@ export function PartnerTopbar({
     <header className="flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6">
       <div className="flex items-center gap-2">
         <PartnerMobileNav />
+        <BackButton />
         <div className="text-sm text-text-muted">Partner Portal</div>
       </div>
       <div className="flex items-center gap-3">
