@@ -27,6 +27,7 @@ import {
   ClipboardEdit,
   Menu,
   HelpCircle,
+  UserPlus,
 } from "lucide-react";
 import type { Role } from "@/types";
 import { hasAccess, type Module } from "@/lib/permissions";
@@ -58,6 +59,7 @@ const NAV_ITEMS: { label: string; href: string; icon: typeof LayoutDashboard; mo
   { label: "Signatures & Contracts", href: "/signatures", icon: PenSquare, module: "compliance" },
   { label: "Forms", href: "/forms", icon: ClipboardEdit, module: "forms" },
   { label: "HR", href: "/hr", icon: UserCog, module: "hr" },
+  { label: "Recruitment", href: "/recruitment", icon: UserPlus, module: "recruitment" },
   { label: "Finance", href: "/finance", icon: Wallet, module: "finance" },
   { label: "Compliance", href: "/compliance", icon: ShieldCheck, module: "compliance" },
   { label: "Document Vault", href: "/documents", icon: FolderLock, module: "documents" },
