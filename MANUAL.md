@@ -62,8 +62,11 @@ on most other modules; no access to Finance, Compliance, or HR specifics.
 
 **Staff** (general) — The default, lowest-privilege role. "Own"-scoped access to
 their own dashboard, projects they're leading, their own HR record/leave requests,
-their own document uploads, and meetings they organize. Read-only on Contacts,
-Announcements, and the Knowledge Base. No access to Portfolio, Intake, Decisions,
+their own document uploads, and meetings they organize. Also has "own" access to
+**Forms specifically** — they can create forms, generate shareable lead-capture
+links, and send them — without that unlocking the Engagement Intake pipeline itself
+(deal staging, decisions, the wider Portfolio) which stays off-limits. Read-only on
+Contacts, Announcements, and the Knowledge Base. No access to Portfolio, Decisions,
 Finance, or Compliance.
 
 ### Full permission matrix
@@ -73,6 +76,7 @@ Finance, or Compliance.
 | Dashboard | full | own | own | own | own | own | own | own |
 | Portfolio | full | own | edit | read | none | read | read | none |
 | Engagement Intake | full | own | full | none | none | read | read | none |
+| Forms (Shareable Links, Leads) | full | own | full | none | none | read | read | own |
 | Decisions | full | own | edit | read | none | read | none | none |
 | Projects | full | own | read | edit | none | read | read | own |
 | Contacts | full | full | full | read | read | read | read | read |
@@ -165,3 +169,10 @@ at that point — if the engagement progresses — would a partner contact accou
 - **Every meaningful action is audit-logged** (`audit_log` table, viewable at
   **Settings → Audit Log** by Director and Compliance Officer only) — staff
   creation, role changes, portfolio/decision/document changes, and more.
+- **Restricted UI is hidden, not just blocked.** Beyond the RLS/matrix sync above,
+  pages are also checked for whether a role without real access to a feature could
+  still *see* its controls (a create-form, a decision button, an entire stage page)
+  even if submitting would ultimately be rejected. Found and fixed on Projects
+  (Task/Budget/Risk forms), Decisions (Outcome Notes), and the Intake stage page
+  (which had no top-level access guard at all, and showed the Final Decision form
+  to any role reaching stage 5 regardless of authority).
