@@ -7,15 +7,37 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Meeting } from "@/types";
 
-export default async function MeetingsListPage() {
-  const user = await getCurrentStaffUser();
-  const supabase = await createClient();
-  const { data: meetings } = await supabase.from("meetings").select("*").order("date", { ascending: false });
-  const rows = (meetings ?? []) as Meeting[];
+const PAGE_SIZE = 30;
 
-  const now = new Date();
-  const upcoming = rows.filter((m) => new Date(m.date) >= now && m.status !== "cancelled");
-  const past = rows.filter((m) => new Date(m.date) < now || m.status === "cancelled");
+export default async function MeetingsListPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const user = await getCurrentStaffUser();
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const supabase = await createClient();
+  const nowIso = new Date().toISOString();
+
+  const [{ data: upcoming }, { data: past, count: pastCount }] = await Promise.all([
+    supabase
+      .from("meetings")
+      .select("*")
+      .gte("date", nowIso)
+      .neq("status", "cancelled")
+      .order("date", { ascending: true }),
+    supabase
+      .from("meetings")
+      .select("*", { count: "exact" })
+      .or(`date.lt.${nowIso},status.eq.cancelled`)
+      .order("date", { ascending: false })
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
+  ]);
+
+  const upcomingRows = (upcoming ?? []) as Meeting[];
+  const pastRows = (past ?? []) as Meeting[];
+  const totalPastPages = Math.max(1, Math.ceil((pastCount ?? 0) / PAGE_SIZE));
 
   return (
     <div className="space-y-6">
@@ -30,16 +52,41 @@ export default async function MeetingsListPage() {
 
       <section className="space-y-2">
         <h2 className="font-heading text-lg font-medium">Upcoming</h2>
-        {upcoming.length === 0 ? (
+        {upcomingRows.length === 0 ? (
           <EmptyState message="No upcoming meetings." />
         ) : (
-          <MeetingTable rows={upcoming} />
+          <MeetingTable rows={upcomingRows} />
         )}
       </section>
 
       <section className="space-y-2">
         <h2 className="font-heading text-lg font-medium">Past</h2>
-        {past.length === 0 ? <EmptyState message="No past meetings." /> : <MeetingTable rows={past} />}
+        {pastRows.length === 0 ? (
+          <EmptyState message="No past meetings." />
+        ) : (
+          <>
+            <MeetingTable rows={pastRows} />
+            {totalPastPages > 1 && (
+              <div className="flex items-center justify-between text-sm text-text-muted">
+                <span>
+                  Page {page} of {totalPastPages}
+                </span>
+                <div className="flex gap-2">
+                  {page > 1 && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`?page=${page - 1}`}>Previous</Link>
+                    </Button>
+                  )}
+                  {page < totalPastPages && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`?page=${page + 1}`}>Next</Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </section>
     </div>
   );

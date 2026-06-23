@@ -3,6 +3,7 @@ import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -11,17 +12,29 @@ const STATUS_STYLES: Record<string, string> = {
   declined: "bg-danger/15 text-danger",
   more_info_requested: "bg-muted text-text-muted",
 };
+const PAGE_SIZE = 30;
 
-export default async function ApprovalsQueuePage() {
+export default async function ApprovalsQueuePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const user = await getCurrentStaffUser();
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
   const supabase = await createClient();
 
-  let query = supabase.from("approval_requests").select("*").order("created_at", { ascending: false });
+  let query = supabase
+    .from("approval_requests")
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (user.role !== "director") {
     query = query.eq("routed_to_user_id", user.id);
   }
-  const { data: requests } = await query;
+  const { data: requests, count } = await query;
   const rows = requests ?? [];
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
 
   return (
     <div className="space-y-6">
@@ -51,6 +64,26 @@ export default async function ApprovalsQueuePage() {
               </Badge>
             </Link>
           ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-sm text-text-muted">
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`?page=${page - 1}`}>Previous</Link>
+              </Button>
+            )}
+            {page < totalPages && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`?page=${page + 1}`}>Next</Link>
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

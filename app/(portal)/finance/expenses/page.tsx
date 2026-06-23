@@ -3,6 +3,7 @@ import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ExpenseDecisionButtons } from "@/components/finance/ExpenseDecisionButtons";
 import { ExpenseForm } from "./expense-form";
 import type { Expense } from "@/types";
@@ -16,19 +17,31 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 const EXPENSE_THRESHOLD = 500;
+const PAGE_SIZE = 30;
 
-export default async function ExpensesPage() {
+export default async function ExpensesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const user = await getCurrentStaffUser();
   const canManage = user.role === "director" || user.role === "finance_officer";
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
   const supabase = await createClient();
 
-  let query = supabase.from("expenses").select("*").order("created_at", { ascending: false });
+  let query = supabase
+    .from("expenses")
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (!canManage) query = query.eq("submitted_by", user.id);
-  const [{ data: expenses }, { data: portfolios }] = await Promise.all([
+  const [{ data: expenses, count }, { data: portfolios }] = await Promise.all([
     query,
     supabase.from("portfolio_companies").select("id, name").order("name"),
   ]);
   const rows = (expenses ?? []) as Expense[];
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
 
   const submitterIds = [...new Set(rows.map((e) => e.submitted_by).filter(Boolean))];
   const { data: people } = submitterIds.length
@@ -66,6 +79,26 @@ export default async function ExpensesPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-sm text-text-muted">
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`?page=${page - 1}`}>Previous</Link>
+              </Button>
+            )}
+            {page < totalPages && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`?page=${page + 1}`}>Next</Link>
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

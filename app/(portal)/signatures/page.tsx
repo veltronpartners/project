@@ -14,15 +14,24 @@ const STATUS_STYLES: Record<string, string> = {
   fully_signed: "bg-success/15 text-success",
   locked: "bg-success/15 text-success",
 };
+const PAGE_SIZE = 30;
 
-export default async function SignaturesListPage() {
+export default async function SignaturesListPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   await getCurrentStaffUser();
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
   const supabase = await createClient();
-  const { data: requests } = await supabase
+  const { data: requests, count } = await supabase
     .from("signature_requests")
-    .select("*")
-    .order("created_at", { ascending: false });
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   const rows = (requests ?? []) as SignatureRequest[];
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
 
   return (
     <div className="space-y-6">
@@ -72,6 +81,26 @@ export default async function SignaturesListPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-sm text-text-muted">
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`?page=${page - 1}`}>Previous</Link>
+              </Button>
+            )}
+            {page < totalPages && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`?page=${page + 1}`}>Next</Link>
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

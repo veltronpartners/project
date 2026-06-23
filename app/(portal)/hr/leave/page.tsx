@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { LeaveDecisionButtons } from "@/components/hr/LeaveDecisionButtons";
 import { LeaveForm } from "./leave-form";
 import type { LeaveRequest } from "@/types";
@@ -11,16 +13,28 @@ const STATUS_STYLES: Record<string, string> = {
   approved: "bg-success/15 text-success",
   declined: "bg-danger/15 text-danger",
 };
+const PAGE_SIZE = 30;
 
-export default async function LeavePage() {
+export default async function LeavePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const user = await getCurrentStaffUser();
   const canManage = user.role === "director" || user.role === "hr_officer";
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
   const supabase = await createClient();
 
-  let query = supabase.from("leave_requests").select("*").order("start_date", { ascending: false });
+  let query = supabase
+    .from("leave_requests")
+    .select("*", { count: "exact" })
+    .order("start_date", { ascending: false })
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (!canManage) query = query.eq("user_id", user.id);
-  const { data: requests } = await query;
+  const { data: requests, count } = await query;
   const rows = (requests ?? []) as LeaveRequest[];
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
 
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const { data: people } = userIds.length
@@ -59,6 +73,25 @@ export default async function LeavePage() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between text-sm text-text-muted">
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex gap-2">
+              {page > 1 && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`?page=${page - 1}`}>Previous</Link>
+                </Button>
+              )}
+              {page < totalPages && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`?page=${page + 1}`}>Next</Link>
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </section>
