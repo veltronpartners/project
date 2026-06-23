@@ -7,6 +7,7 @@ import { canEdit } from "@/lib/permissions";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { Button } from "@/components/ui/button";
 import { incrementViewCount } from "../actions";
+import { AcknowledgePolicyButton } from "./acknowledge-policy-button";
 import type { KbArticle } from "@/types";
 
 const CATEGORIES: Record<string, string> = {
@@ -67,9 +68,14 @@ export default async function KbSlugPage({
 
   await incrementViewCount(article.id);
 
-  const { data: author } = article.author_id
-    ? await supabase.from("users").select("full_name").eq("id", article.author_id).maybeSingle()
-    : { data: null };
+  const [{ data: author }, { data: ack }] = await Promise.all([
+    article.author_id
+      ? supabase.from("users").select("full_name").eq("id", article.author_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    article.category === "policy"
+      ? supabase.from("policy_acknowledgments").select("acknowledged_at").eq("user_id", user.id).eq("kb_article_id", article.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -100,6 +106,10 @@ export default async function KbSlugPage({
       <article className="prose prose-sm max-w-none text-foreground prose-headings:font-heading prose-a:text-veltron-gold">
         <Markdown>{article.body}</Markdown>
       </article>
+
+      {article.category === "policy" && (
+        <AcknowledgePolicyButton articleId={article.id} acknowledgedAt={ack?.acknowledged_at ?? null} />
+      )}
     </div>
   );
 }

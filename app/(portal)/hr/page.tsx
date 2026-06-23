@@ -21,6 +21,9 @@ export default async function HrOverviewPage() {
           <Button asChild variant="outline">
             <Link href="/hr/goals">My Goals</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href={`/hr/staff/${user.id}/payroll`}>My Payroll</Link>
+          </Button>
         </div>
       </div>
     );
@@ -37,12 +40,21 @@ export default async function HrOverviewPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="font-heading text-2xl font-semibold">HR</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <Link href="/hr/onboarding">Onboarding</Link>
           </Button>
           <Button asChild variant="outline">
             <Link href="/hr/leave">Leave</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/hr/performance">Performance</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/hr/goals">Goals</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/hr/compliance">Compliance</Link>
           </Button>
           <Button asChild>
             <Link href="/hr/staff">Staff Directory</Link>

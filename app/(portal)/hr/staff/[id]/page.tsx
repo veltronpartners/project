@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { hasAccess, isDirector } from "@/lib/permissions";
 import { OnboardingChecklist } from "@/components/hr/OnboardingChecklist";
 import { EmptyState } from "@/components/dashboard/EmptyState";
+import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/types";
 import { ProfileForm } from "./profile-form";
 import type { LeaveRequest, OnboardingTask, StaffProfile, User } from "@/types";
@@ -33,9 +35,16 @@ export default async function StaffProfilePage({
 
   return (
     <div className="max-w-2xl space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold">{staffUser.full_name}</h1>
-        <p className="text-sm text-text-muted">{ROLE_LABELS[staffUser.role]}</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold">{staffUser.full_name}</h1>
+          <p className="text-sm text-text-muted">{ROLE_LABELS[staffUser.role]}</p>
+        </div>
+        {canManage && (
+          <Button asChild variant="outline">
+            <Link href={`/hr/staff/${id}/payroll`}>Payroll</Link>
+          </Button>
+        )}
       </div>
 
       <section className="space-y-3">
