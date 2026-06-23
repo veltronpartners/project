@@ -105,7 +105,11 @@ export default async function DecisionDetailPage({
 
       <section className="space-y-2">
         <h3 className="font-heading text-sm font-semibold">Outcome notes</h3>
-        <OutcomeNotesForm decisionId={id} initialNotes={decision.outcome_notes} />
+        {editable ? (
+          <OutcomeNotesForm decisionId={id} initialNotes={decision.outcome_notes} />
+        ) : (
+          <p className="text-sm text-text-muted">{decision.outcome_notes || "No outcome notes yet."}</p>
+        )}
       </section>
 
       {editable && decision.status !== "superseded" && <SupersedeForm decisionId={id} />}

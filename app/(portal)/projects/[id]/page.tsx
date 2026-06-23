@@ -106,7 +106,7 @@ export default async function ProjectDetailPage({
         </TabsContent>
 
         <TabsContent value="tasks" className="mt-4 space-y-4">
-          <TaskForm projectId={id} members={team ?? []} />
+          {editable && <TaskForm projectId={id} members={team ?? []} />}
           {!tasks || tasks.length === 0 ? (
             <EmptyState message="No tasks yet." />
           ) : (
@@ -125,7 +125,7 @@ export default async function ProjectDetailPage({
             </span>{" "}
             estimated
           </div>
-          <BudgetItemForm projectId={id} />
+          {editable && <BudgetItemForm projectId={id} />}
           {!budgetItems || budgetItems.length === 0 ? (
             <EmptyState message="No budget line items yet." />
           ) : (
@@ -157,7 +157,7 @@ export default async function ProjectDetailPage({
         </TabsContent>
 
         <TabsContent value="risks" className="mt-4 space-y-4">
-          <RiskForm projectId={id} />
+          {editable && <RiskForm projectId={id} />}
           {!risks || risks.length === 0 ? (
             <EmptyState message="No risks logged yet." />
           ) : (

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
-import { canEdit } from "@/lib/permissions";
+import { canEdit, hasAccess } from "@/lib/permissions";
 import { ChecklistItemRow } from "@/components/intake/ChecklistItemRow";
 import { NotesForm } from "@/components/intake/NotesForm";
 import { SignOffForm } from "@/components/intake/SignOffForm";
@@ -31,6 +31,7 @@ export default async function IntakeStagePage({
   if (!Number.isInteger(stage) || stage < 1 || stage > 6) notFound();
 
   const user = await getCurrentStaffUser();
+  if (!hasAccess(user.role, "intake")) redirect("/dashboard");
   const supabase = await createClient();
 
   const { data: engagementRow } = await supabase.from("engagements").select("*").eq("id", id).maybeSingle();
@@ -108,10 +109,17 @@ export default async function IntakeStagePage({
       </section>
 
       {stage === 5 && (
-        <FinalDecisionForm engagementId={id} currentDecision={engagement.final_decision} />
+        editable ? (
+          <FinalDecisionForm engagementId={id} currentDecision={engagement.final_decision} />
+        ) : (
+          <div className="rounded-md border border-border p-4 text-sm">
+            <p className="font-medium">Final decision</p>
+            <p className="mt-1 text-text-muted">{engagement.final_decision || "No decision recorded yet."}</p>
+          </div>
+        )
       )}
 
-      {stage === 6 && <StageSixActions engagementId={id} />}
+      {stage === 6 && editable && <StageSixActions engagementId={id} />}
 
       {signoff ? (
         <div className="rounded-md border border-success/30 bg-success/10 px-4 py-3 text-sm">
