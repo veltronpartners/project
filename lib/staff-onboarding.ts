@@ -115,7 +115,7 @@ export async function getOnboardingLinkByToken(token: string): Promise<Onboardin
   const admin = createAdminClient();
   const { data: link } = await admin
     .from("staff_onboarding_links")
-    .select("id, user_id, status, expires_at, users(email)")
+    .select("id, user_id, status, expires_at, users!staff_onboarding_links_user_id_fkey(email)")
     .eq("token", token)
     .maybeSingle();
   if (!link) return { usable: false, reason: "not_found" };
