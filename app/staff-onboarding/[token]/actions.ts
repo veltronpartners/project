@@ -1,0 +1,118 @@
+"use server";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getOnboardingLinkByToken } from "@/lib/staff-onboarding";
+import { notifyMany } from "@/lib/notifications";
+
+export type SubmitState = { error?: string; success?: boolean } | undefined;
+
+export async function submitStaffOnboarding(
+  token: string,
+  _prevState: SubmitState,
+  formData: FormData,
+): Promise<SubmitState> {
+  const lookup = await getOnboardingLinkByToken(token);
+  if (!lookup.usable) {
+    return { error: "This link is no longer active. Contact HR for a new one." };
+  }
+
+  const password = (formData.get("password") ?? "").toString();
+  const confirmPassword = (formData.get("confirm_password") ?? "").toString();
+  if (password.length < 8) return { error: "Password must be at least 8 characters." };
+  if (password !== confirmPassword) return { error: "Passwords don't match." };
+
+  const phone = (formData.get("phone") ?? "").toString().trim();
+  const emergencyContactName = (formData.get("emergency_contact_name") ?? "").toString().trim();
+  const emergencyContactPhone = (formData.get("emergency_contact_phone") ?? "").toString().trim();
+  const locationCountry = (formData.get("location_country") ?? "").toString().trim();
+  const timezone = (formData.get("timezone") ?? "").toString().trim();
+  const bankName = (formData.get("bank_name") ?? "").toString().trim();
+  const bankAccountNumber = (formData.get("bank_account_number") ?? "").toString().trim();
+  const bankAccountName = (formData.get("bank_account_name") ?? "").toString().trim();
+  const taxId = (formData.get("tax_id") ?? "").toString().trim();
+  const pensionId = (formData.get("pension_id") ?? "").toString().trim();
+
+  if (!phone || !emergencyContactName || !emergencyContactPhone) {
+    return { error: "Phone and emergency contact details are required." };
+  }
+
+  const admin = createAdminClient();
+  const userId = lookup.link.user_id;
+
+  const idDocument = formData.get("id_document");
+  if (idDocument instanceof File && idDocument.size > 0) {
+    if (idDocument.size > 25 * 1024 * 1024) return { error: "ID document must be 25MB or smaller." };
+    const storagePath = `staff-onboarding/${userId}/id-document-${Date.now()}-${idDocument.name}`;
+    const { error: uploadError } = await admin.storage.from("documents").upload(storagePath, idDocument, {
+      contentType: idDocument.type || "application/octet-stream",
+    });
+    if (uploadError) return { error: "ID document upload failed: " + uploadError.message };
+
+    await admin.from("staff_compliance_items").insert({
+      user_id: userId,
+      item_type: "id_document",
+      title: "ID document (submitted at onboarding)",
+      file_url: storagePath,
+    });
+  }
+
+  const { error: userUpdateError } = await admin.from("users").update({ phone }).eq("id", userId);
+  if (userUpdateError) return { error: "Couldn't save your details: " + userUpdateError.message };
+
+  const { error: profileError } = await admin
+    .from("staff_profiles")
+    .update({
+      emergency_contact_name: emergencyContactName,
+      emergency_contact_phone: emergencyContactPhone,
+      location_country: locationCountry || null,
+      timezone: timezone || null,
+      onboarding_complete: true,
+    })
+    .eq("user_id", userId);
+  if (profileError) return { error: "Couldn't save your profile: " + profileError.message };
+
+  if (bankName || bankAccountNumber || bankAccountName || taxId || pensionId) {
+    await admin.from("payroll_info").upsert(
+      {
+        user_id: userId,
+        bank_name: bankName || null,
+        bank_account_number: bankAccountNumber || null,
+        bank_account_name: bankAccountName || null,
+        tax_id: taxId || null,
+        pension_id: pensionId || null,
+      },
+      { onConflict: "user_id" },
+    );
+  }
+
+  const { error: passwordError } = await admin.auth.admin.updateUserById(userId, { password });
+  if (passwordError) return { error: "Couldn't set your password: " + passwordError.message };
+
+  await admin.from("staff_onboarding_links").update({ status: "submitted", submitted_at: new Date().toISOString() }).eq("id", lookup.link.id);
+
+  const { data: staff } = await admin.from("users").select("full_name").eq("id", userId).maybeSingle();
+  const { data: approvers } = await admin.from("users").select("id").in("role", ["director", "hr_officer"]);
+  await notifyMany(
+    (approvers ?? []).map((a) => a.id),
+    {
+      type: "flagged_item",
+      title: `${staff?.full_name ?? "A new staff member"} has completed onboarding`,
+      link: `/hr/staff/${userId}`,
+    },
+  );
+
+  // Direct admin insert, not logAudit(): this runs with no Supabase session
+  // at all (public token-gated page), and the audit_log RLS policy requires
+  // actor_id = auth.uid(), which logAudit()'s request-scoped client can't
+  // satisfy here.
+  await admin.from("audit_log").insert({
+    actor_id: userId,
+    action: "updated",
+    resource_type: "staff_onboarding",
+    resource_id: userId,
+    resource_name: staff?.full_name ?? null,
+    new_value: { onboarding_complete: true },
+  });
+
+  return { success: true };
+}

@@ -24,8 +24,10 @@ export default async function ApprovalDetailPage({
       : Promise.resolve({ data: null }),
   ]);
 
+  const isChatGroupHr = request.category === "chat_group" && user.role === "hr_officer";
   const canDecide =
-    request.status === "pending" && (request.routed_to_user_id === user.id || user.role === "director");
+    request.status === "pending" &&
+    (request.routed_to_user_id === user.id || user.role === "director" || isChatGroupHr);
 
   return (
     <div className="max-w-2xl space-y-6">

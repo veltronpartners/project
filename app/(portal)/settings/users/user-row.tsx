@@ -1,6 +1,7 @@
 "use client";
 
-import { changeUserRole, setUserActive, resetUser2fa } from "./actions";
+import { useState } from "react";
+import { changeUserRole, setUserActive, resetUser2fa, resendOnboardingLink } from "./actions";
 import { ROLE_LABELS, type Role, type User } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,26 @@ import {
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[];
 
-export function UserRow({ user, isSelf }: { user: User; isSelf: boolean }) {
+export function UserRow({
+  user,
+  isSelf,
+  onboardingComplete,
+}: {
+  user: User;
+  isSelf: boolean;
+  onboardingComplete: boolean;
+}) {
+  const [resending, setResending] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+
+  async function handleResend() {
+    setResending(true);
+    setResendError(null);
+    const result = await resendOnboardingLink(user.id);
+    setResending(false);
+    if (result?.error) setResendError(result.error);
+  }
+
   return (
     <tr className="border-t border-border">
       <td className="px-4 py-2">
@@ -43,6 +63,19 @@ export function UserRow({ user, isSelf }: { user: User; isSelf: boolean }) {
         <Badge variant={user.is_active ? "default" : "outline"}>
           {user.is_active ? "Active" : "Deactivated"}
         </Badge>
+      </td>
+      <td className="px-4 py-2">
+        {onboardingComplete ? (
+          <Badge>Onboarded</Badge>
+        ) : (
+          <div className="space-y-1">
+            <Badge variant="outline">Pending</Badge>
+            <Button type="button" variant="outline" size="sm" disabled={resending} onClick={handleResend}>
+              {resending ? "Sending…" : "Resend link"}
+            </Button>
+            {resendError && <p className="text-xs text-danger">{resendError}</p>}
+          </div>
+        )}
       </td>
       <td className="px-4 py-2">
         <Badge variant="outline">{user.two_factor_enabled ? "Enabled" : "Not set up"}</Badge>

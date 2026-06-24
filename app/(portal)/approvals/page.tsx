@@ -29,7 +29,9 @@ export default async function ApprovalsQueuePage({
     .select("*", { count: "exact" })
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-  if (user.role !== "director") {
+  if (user.role === "hr_officer") {
+    query = query.or(`routed_to_user_id.eq.${user.id},category.eq.chat_group`);
+  } else if (user.role !== "director") {
     query = query.eq("routed_to_user_id", user.id);
   }
   const { data: requests, count } = await query;

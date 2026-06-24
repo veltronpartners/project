@@ -11,7 +11,11 @@ export default async function SettingsUsersPage() {
   if (!isDirector(currentUser.role)) redirect("/dashboard");
 
   const supabase = await createClient();
-  const { data: users } = await supabase.from("users").select("*").order("full_name");
+  const [{ data: users }, { data: profiles }] = await Promise.all([
+    supabase.from("users").select("*").order("full_name"),
+    supabase.from("staff_profiles").select("user_id, onboarding_complete"),
+  ]);
+  const onboardedByUserId = new Map((profiles ?? []).map((p) => [p.user_id, p.onboarding_complete]));
 
   return (
     <div className="space-y-6">
@@ -26,13 +30,19 @@ export default async function SettingsUsersPage() {
               <th className="px-4 py-2 font-medium">Name</th>
               <th className="px-4 py-2 font-medium">Role</th>
               <th className="px-4 py-2 font-medium">Status</th>
+              <th className="px-4 py-2 font-medium">Onboarding</th>
               <th className="px-4 py-2 font-medium">2FA</th>
               <th className="px-4 py-2 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
             {((users ?? []) as User[]).map((u) => (
-              <UserRow key={u.id} user={u} isSelf={u.id === currentUser.id} />
+              <UserRow
+                key={u.id}
+                user={u}
+                isSelf={u.id === currentUser.id}
+                onboardingComplete={onboardedByUserId.get(u.id) ?? true}
+              />
             ))}
           </tbody>
         </table>

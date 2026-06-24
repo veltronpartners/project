@@ -1,12 +1,15 @@
 "use server";
 
 import { z } from "zod";
+import { randomBytes } from "crypto";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
 import { isDirector } from "@/lib/permissions";
+import { sendOnboardingLink } from "@/lib/staff-onboarding";
 import type { Role } from "@/types";
 
 export type FormState = { error?: string } | undefined;
@@ -26,8 +29,14 @@ const createUserSchema = z.object({
   full_name: z.string().min(1, "Name is required"),
   email: z.string().email(),
   role: z.enum(ROLES as [Role, ...Role[]]),
-  password: z.string().min(8, "Temporary password must be at least 8 characters"),
 });
+
+async function requestOrigin() {
+  const headersList = await headers();
+  const host = headersList.get("host") ?? "localhost:3000";
+  const protocol = host.includes("localhost") ? "http" : "https";
+  return `${protocol}://${host}`;
+}
 
 export async function createStaffAccount(
   _prevState: FormState,
@@ -44,9 +53,13 @@ export async function createStaffAccount(
   }
 
   const admin = createAdminClient();
+  // Throwaway password: nobody ever sees or uses this. The account stays
+  // unusable until the new hire sets their own password at the end of the
+  // onboarding form.
+  const placeholderPassword = randomBytes(32).toString("hex");
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: parsed.data.email,
-    password: parsed.data.password,
+    password: placeholderPassword,
     email_confirm: true,
   });
   if (createError || !created.user) {
@@ -65,6 +78,16 @@ export async function createStaffAccount(
     return { error: "Couldn't save the staff record: " + insertError.message };
   }
 
+  await admin.from("staff_profiles").insert({ user_id: created.user.id, onboarding_complete: false });
+
+  const linkResult = await sendOnboardingLink({
+    userId: created.user.id,
+    userEmail: parsed.data.email,
+    userName: parsed.data.full_name,
+    createdBy: user.id,
+    origin: await requestOrigin(),
+  });
+
   await logAudit({
     actorId: user.id,
     action: "invited",
@@ -75,7 +98,32 @@ export async function createStaffAccount(
   });
 
   revalidatePath("/settings/users");
+  revalidatePath("/hr/onboarding");
+  if (!linkResult.ok) {
+    return { error: `Account created, but the onboarding email failed to send: ${linkResult.error}. Use "Resend onboarding link" from the staff list.` };
+  }
   return undefined;
+}
+
+export async function resendOnboardingLink(userId: string) {
+  const user = await getCurrentStaffUser();
+  if (!isDirector(user.role) && user.role !== "hr_officer") return { error: "Not authorized." };
+
+  const admin = createAdminClient();
+  const { data: staff } = await admin.from("users").select("id, email, full_name").eq("id", userId).maybeSingle();
+  if (!staff) return { error: "Staff member not found." };
+
+  const result = await sendOnboardingLink({
+    userId: staff.id,
+    userEmail: staff.email,
+    userName: staff.full_name,
+    createdBy: user.id,
+    origin: await requestOrigin(),
+  });
+
+  revalidatePath("/settings/users");
+  revalidatePath("/hr/onboarding");
+  return result.ok ? undefined : { error: result.error };
 }
 
 export async function changeUserRole(userId: string, role: Role) {

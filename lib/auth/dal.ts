@@ -24,6 +24,20 @@ export const getCurrentStaffUser = cache(async (): Promise<User> => {
     .maybeSingle();
 
   if (!staffRow) redirect("/partner/dashboard");
+
+  // Fail open if no profile row exists at all -- that should never happen
+  // post-backfill, but a missing row is data we don't understand, not
+  // evidence onboarding is incomplete. Locking someone out of their own
+  // portal is a worse failure mode than missing this gate.
+  const { data: profile } = await supabase
+    .from("staff_profiles")
+    .select("onboarding_complete")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (profile && profile.onboarding_complete === false) {
+    redirect("/onboarding-pending");
+  }
+
   return staffRow as User;
 });
 

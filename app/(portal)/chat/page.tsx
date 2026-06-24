@@ -4,8 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { NewDirectMessageMenu } from "@/components/chat/NewDirectMessageMenu";
 import { NewGroupDialog } from "@/components/chat/NewGroupDialog";
 import { ChatThread } from "@/components/chat/ChatThread";
-import { DecideGroupChatForm } from "@/components/chat/DecideGroupChatForm";
 import { EmptyState } from "@/components/dashboard/EmptyState";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types";
 
@@ -84,23 +84,14 @@ export default async function ChatPage({
         .limit(200)
     : { data: [] };
 
-  let pendingGroups: { id: string; name: string | null; purpose: string | null; created_by: string | null; members: string[] }[] = [];
+  let pendingGroups: { id: string }[] = [];
   if (canDecideGroup) {
     const { data: pending } = await supabase
       .from("chat_channels")
-      .select("id, name, purpose, created_by")
+      .select("id")
       .eq("type", "group")
       .eq("status", "pending");
-    if (pending && pending.length > 0) {
-      const { data: pendingMembers } = await supabase
-        .from("chat_channel_members")
-        .select("channel_id, user_id")
-        .in("channel_id", pending.map((p) => p.id));
-      pendingGroups = pending.map((p) => ({
-        ...p,
-        members: (pendingMembers ?? []).filter((m) => m.channel_id === p.id).map((m) => nameById.get(m.user_id) ?? "Unknown"),
-      }));
-    }
+    pendingGroups = pending ?? [];
   }
 
   return (
@@ -112,17 +103,15 @@ export default async function ChatPage({
         </div>
         {pendingGroups.length > 0 && (
           <div className="space-y-2 rounded-md border border-veltron-gold/30 bg-veltron-gold-muted/30 p-2">
-            <p className="text-xs font-semibold">Awaiting your approval</p>
-            {pendingGroups.map((g) => (
-              <div key={g.id} className="space-y-1 rounded-md bg-card p-2 text-xs">
-                <p className="font-medium">{g.name}</p>
-                <p className="text-text-muted">{g.purpose}</p>
-                <p className="text-text-muted">
-                  By {nameById.get(g.created_by ?? "") ?? "Unknown"} · {g.members.join(", ")}
-                </p>
-                <DecideGroupChatForm channelId={g.id} />
-              </div>
-            ))}
+            <p className="text-xs font-semibold">
+              {pendingGroups.length} group chat{pendingGroups.length > 1 ? "s" : ""} awaiting approval
+            </p>
+            <p className="text-xs text-text-muted">
+              Decisions happen in the Approvals section, not here.
+            </p>
+            <Button asChild size="sm" variant="outline" className="w-full">
+              <Link href="/approvals">Go to Approvals</Link>
+            </Button>
           </div>
         )}
         <nav className="space-y-1">

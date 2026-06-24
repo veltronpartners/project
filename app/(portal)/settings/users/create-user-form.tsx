@@ -23,8 +23,8 @@ export function CreateUserForm() {
     <form action={formAction} className="space-y-4 rounded-md border border-border p-4">
       <h3 className="font-heading text-sm font-semibold">Create staff account</h3>
       <p className="text-xs text-text-muted">
-        Creates the login directly with a temporary password — share it with them securely. Email invites
-        activate once the Resend integration is connected.
+        Creates the account and emails them an onboarding link. They'll choose their own password and complete
+        their onboarding form before they can log in — no password is ever shared by you or sent by email.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
@@ -50,14 +50,10 @@ export function CreateUserForm() {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">Temporary password *</Label>
-          <Input id="password" name="password" type="text" required minLength={8} />
-        </div>
       </div>
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <Button type="submit" disabled={pending}>
-        {pending ? "Creating…" : "Create account"}
+        {pending ? "Creating…" : "Create account & send onboarding link"}
       </Button>
     </form>
   );

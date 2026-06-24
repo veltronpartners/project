@@ -24,7 +24,8 @@ export async function decideApproval(
     .maybeSingle();
   if (!request) return { error: "Approval request not found." };
 
-  if (request.routed_to_user_id !== user.id && user.role !== "director") {
+  const isChatGroupHr = request.category === "chat_group" && user.role === "hr_officer";
+  if (request.routed_to_user_id !== user.id && user.role !== "director" && !isChatGroupHr) {
     return { error: "This request isn't routed to you." };
   }
 
