@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { OnlineDot } from "./OnlineDot";
 import { UserPlus } from "lucide-react";
 
 export function NewDirectMessageMenu({ team }: { team: { id: string; full_name: string; username: string }[] }) {
@@ -29,7 +30,8 @@ export function NewDirectMessageMenu({ team }: { team: { id: string; full_name: 
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-64 overflow-y-auto">
         {team.map((m) => (
-          <DropdownMenuItem key={m.id} onClick={() => startChat(m.id)}>
+          <DropdownMenuItem key={m.id} onClick={() => startChat(m.id)} className="gap-2">
+            <OnlineDot userId={m.id} />
             {m.full_name} <span className="ml-1 text-xs text-text-muted">@{m.username}</span>
           </DropdownMenuItem>
         ))}

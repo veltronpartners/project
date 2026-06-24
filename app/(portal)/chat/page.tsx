@@ -5,6 +5,7 @@ import { NewDirectMessageMenu } from "@/components/chat/NewDirectMessageMenu";
 import { NewGroupDialog } from "@/components/chat/NewGroupDialog";
 import { ChatThread } from "@/components/chat/ChatThread";
 import { EmptyState } from "@/components/dashboard/EmptyState";
+import { OnlineDot } from "@/components/chat/OnlineDot";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types";
@@ -58,14 +59,15 @@ export default async function ChatPage({
   const channelList = (channels ?? [])
     .map((c) => {
       let displayName = c.name;
+      let otherMemberId: string | undefined;
       if (c.type === "direct") {
-        const otherMemberId = (allMembers ?? []).find((m) => m.channel_id === c.id && m.user_id !== user.id)?.user_id;
+        otherMemberId = (allMembers ?? []).find((m) => m.channel_id === c.id && m.user_id !== user.id)?.user_id;
         displayName = otherMemberId ? nameById.get(otherMemberId) ?? "Direct message" : "Direct message";
       }
       const lastMessage = lastMessageByChannel.get(c.id);
       const lastReadAt = lastReadByChannel.get(c.id);
       const unread = lastMessage && lastReadAt ? new Date(lastMessage.created_at) > new Date(lastReadAt) : false;
-      return { ...c, displayName, lastMessage, unread };
+      return { ...c, displayName, otherMemberId, lastMessage, unread };
     })
     .sort((a, b) => {
       const aTime = a.lastMessage?.created_at ?? a.created_at;
@@ -129,7 +131,10 @@ export default async function ChatPage({
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <span className="truncate">{c.displayName}</span>
+                  <span className="flex items-center gap-2 truncate">
+                    {c.otherMemberId && <OnlineDot userId={c.otherMemberId} />}
+                    {c.displayName}
+                  </span>
                   {c.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-veltron-gold" />}
                 </div>
                 {c.type === "group" && c.status !== "active" && (
@@ -155,6 +160,8 @@ export default async function ChatPage({
         {activeChannel ? (
           <ChatThread
             channelId={activeChannel.id}
+            headerName={activeChannel.displayName}
+            otherMemberId={activeChannel.otherMemberId}
             initialMessages={(activeMessages ?? []) as ChatMessage[]}
             currentUserId={user.id}
             nameById={nameById}

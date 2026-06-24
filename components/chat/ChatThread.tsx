@@ -6,16 +6,21 @@ import { createClient } from "@/lib/supabase/client";
 import { sendChatMessage, markChannelRead, type FormState } from "@/app/(portal)/chat/actions";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { OnlineDot } from "./OnlineDot";
 import type { ChatMessage } from "@/types";
 
 export function ChatThread({
   channelId,
+  headerName,
+  otherMemberId,
   initialMessages,
   currentUserId,
   nameById,
   disabledReason,
 }: {
   channelId: string;
+  headerName?: string | null;
+  otherMemberId?: string;
   initialMessages: ChatMessage[];
   currentUserId: string;
   nameById: Map<string, string>;
@@ -57,6 +62,12 @@ export function ChatThread({
 
   return (
     <div className="flex h-full flex-col">
+      {headerName && (
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <span className="font-medium">{headerName}</span>
+          {otherMemberId && <OnlineDot userId={otherMemberId} showLabel />}
+        </div>
+      )}
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {messages.map((m) => {
           const mine = m.sender_id === currentUserId;
