@@ -23,8 +23,9 @@ export function CreateUserForm() {
     <form action={formAction} className="space-y-4 rounded-md border border-border p-4">
       <h3 className="font-heading text-sm font-semibold">Create staff account</h3>
       <p className="text-xs text-text-muted">
-        Creates the account and emails them an onboarding link. They'll choose their own password and complete
-        their onboarding form before they can log in — no password is ever shared by you or sent by email.
+        Generates their @veltronpartners.com portal email automatically and sends the onboarding link to a
+        contact email you provide (their personal email — they don't have a company inbox yet). They'll choose
+        their own password and complete the onboarding form before they can log in.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
@@ -32,8 +33,8 @@ export function CreateUserForm() {
           <Input id="full_name" name="full_name" required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">Email *</Label>
-          <Input id="email" name="email" type="email" required />
+          <Label htmlFor="contact_email">Contact email (for the onboarding link) *</Label>
+          <Input id="contact_email" name="contact_email" type="email" required />
         </div>
         <div className="space-y-2">
           <Label htmlFor="role">Role *</Label>

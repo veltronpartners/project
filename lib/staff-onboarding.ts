@@ -14,10 +14,15 @@ export function generateOnboardingToken(): string {
 /** Creates (or replaces) a staff member's onboarding link and emails it to
  * them. Used both at account creation and for a manual "resend" action --
  * any still-pending link for this user is expired first so only the latest
- * one is usable. */
+ * one is usable.
+ *
+ * contactEmail, not the portal account's own @veltronpartners.com address:
+ * a brand-new hire's company address is generated, not a real provisioned
+ * inbox, so the link has to reach them somewhere they can actually check.
+ * Stored on the link row so a later resend doesn't need it re-supplied. */
 export async function sendOnboardingLink(params: {
   userId: string;
-  userEmail: string;
+  contactEmail: string;
   userName: string;
   createdBy: string;
   origin: string;
@@ -37,6 +42,7 @@ export async function sendOnboardingLink(params: {
     token,
     expires_at: expiresAt.toISOString(),
     created_by: params.createdBy,
+    contact_email: params.contactEmail,
   });
   if (insertError) return { ok: false, error: "Couldn't create the onboarding link: " + insertError.message };
 
@@ -72,7 +78,7 @@ export async function sendOnboardingLink(params: {
       smtpPort: mailbox.smtp_port,
     },
     {
-      to: params.userEmail,
+      to: params.contactEmail,
       subject: "Welcome to Veltron Partners — complete your onboarding",
       fromName: "Veltron Partners",
       html: `
@@ -89,15 +95,27 @@ export async function sendOnboardingLink(params: {
   return { ok: true };
 }
 
+export async function getLatestContactEmail(userId: string): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("staff_onboarding_links")
+    .select("contact_email")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data?.contact_email ?? null;
+}
+
 type OnboardingLinkLookup =
-  | { usable: true; link: { id: string; user_id: string } }
+  | { usable: true; link: { id: string; user_id: string; companyEmail: string } }
   | { usable: false; reason: "not_found" | "expired" | "submitted" };
 
 export async function getOnboardingLinkByToken(token: string): Promise<OnboardingLinkLookup> {
   const admin = createAdminClient();
   const { data: link } = await admin
     .from("staff_onboarding_links")
-    .select("id, user_id, status, expires_at")
+    .select("id, user_id, status, expires_at, users(email)")
     .eq("token", token)
     .maybeSingle();
   if (!link) return { usable: false, reason: "not_found" };
@@ -111,5 +129,8 @@ export async function getOnboardingLinkByToken(token: string): Promise<Onboardin
     return { usable: false, reason: "expired" };
   }
 
-  return { usable: true, link: { id: link.id, user_id: link.user_id } };
+  const userRow = link.users as unknown as { email: string } | { email: string }[] | null;
+  const companyEmail = Array.isArray(userRow) ? userRow[0]?.email : userRow?.email;
+
+  return { usable: true, link: { id: link.id, user_id: link.user_id, companyEmail: companyEmail ?? "" } };
 }

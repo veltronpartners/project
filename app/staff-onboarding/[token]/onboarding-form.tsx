@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
-export function OnboardingForm({ token }: { token: string }) {
+export function OnboardingForm({ token, companyEmail }: { token: string; companyEmail: string }) {
   const action = submitStaffOnboarding.bind(null, token);
   const [state, formAction, pending] = useActionState<SubmitState, FormData>(action, undefined);
 
@@ -15,7 +15,8 @@ export function OnboardingForm({ token }: { token: string }) {
       <div className="rounded-md border border-success/30 bg-success/10 p-8 text-center">
         <p className="font-heading text-lg font-semibold text-success">You're all set.</p>
         <p className="mt-2 text-sm text-text-muted">
-          Your account is ready — you can log in now with the password you just chose.
+          Your account is ready — log in with <span className="font-semibold">{companyEmail}</span> and the
+          password you just chose.
         </p>
         <a href="/login" className="mt-4 inline-block text-sm text-veltron-gold underline">
           Go to login

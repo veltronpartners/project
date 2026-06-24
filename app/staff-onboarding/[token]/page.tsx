@@ -38,8 +38,12 @@ export default async function StaffOnboardingPage({
         <p className="mt-2 text-sm text-text-muted">
           Complete this form to set up your portal account. You'll choose your own password as the last step.
         </p>
+        <div className="mt-4 rounded-md border border-veltron-gold/30 bg-veltron-gold-muted/40 p-4 text-sm">
+          Your portal login email is <span className="font-semibold">{result.link.companyEmail}</span>. Use this
+          (with the password you set below) to log in once you're done — not the email this link was sent to.
+        </div>
         <div className="mt-8">
-          <OnboardingForm token={token} />
+          <OnboardingForm token={token} companyEmail={result.link.companyEmail} />
         </div>
       </div>
     </div>

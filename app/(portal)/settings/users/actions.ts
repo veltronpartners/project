@@ -9,7 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
 import { isDirector } from "@/lib/permissions";
-import { sendOnboardingLink } from "@/lib/staff-onboarding";
+import { sendOnboardingLink, getLatestContactEmail } from "@/lib/staff-onboarding";
+import { generateStaffEmail } from "@/lib/staff-email";
 import type { Role } from "@/types";
 
 export type FormState = { error?: string } | undefined;
@@ -27,7 +28,7 @@ const ROLES: Role[] = [
 
 const createUserSchema = z.object({
   full_name: z.string().min(1, "Name is required"),
-  email: z.string().email(),
+  contact_email: z.string().email("Enter a valid email to send the onboarding link to"),
   role: z.enum(ROLES as [Role, ...Role[]]),
 });
 
@@ -53,12 +54,14 @@ export async function createStaffAccount(
   }
 
   const admin = createAdminClient();
+  const companyEmail = await generateStaffEmail(parsed.data.full_name);
+
   // Throwaway password: nobody ever sees or uses this. The account stays
   // unusable until the new hire sets their own password at the end of the
   // onboarding form.
   const placeholderPassword = randomBytes(32).toString("hex");
   const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email: parsed.data.email,
+    email: companyEmail,
     password: placeholderPassword,
     email_confirm: true,
   });
@@ -68,7 +71,7 @@ export async function createStaffAccount(
 
   const { error: insertError } = await admin.from("users").insert({
     id: created.user.id,
-    email: parsed.data.email,
+    email: companyEmail,
     full_name: parsed.data.full_name,
     role: parsed.data.role,
     is_active: true,
@@ -82,7 +85,7 @@ export async function createStaffAccount(
 
   const linkResult = await sendOnboardingLink({
     userId: created.user.id,
-    userEmail: parsed.data.email,
+    contactEmail: parsed.data.contact_email,
     userName: parsed.data.full_name,
     createdBy: user.id,
     origin: await requestOrigin(),
@@ -94,7 +97,7 @@ export async function createStaffAccount(
     resourceType: "user",
     resourceId: created.user.id,
     resourceName: parsed.data.full_name,
-    newValue: { email: parsed.data.email, role: parsed.data.role },
+    newValue: { email: companyEmail, contact_email: parsed.data.contact_email, role: parsed.data.role },
   });
 
   revalidatePath("/settings/users");
@@ -113,9 +116,14 @@ export async function resendOnboardingLink(userId: string) {
   const { data: staff } = await admin.from("users").select("id, email, full_name").eq("id", userId).maybeSingle();
   if (!staff) return { error: "Staff member not found." };
 
+  const contactEmail = await getLatestContactEmail(staff.id);
+  if (!contactEmail) {
+    return { error: "No contact email on file for this person — couldn't determine where to resend the link." };
+  }
+
   const result = await sendOnboardingLink({
     userId: staff.id,
-    userEmail: staff.email,
+    contactEmail,
     userName: staff.full_name,
     createdBy: user.id,
     origin: await requestOrigin(),
