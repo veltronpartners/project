@@ -60,19 +60,23 @@ export async function notifyPortfolioLeadOrDirectors(
   await notifyMany((directors ?? []).map((d) => d.id), params);
 }
 
+const NOTIFICATIONS_SENDER = "notifications@veltronpartners.com";
+
 async function relayNotificationEmail(userId: string, title: string, message?: string) {
   // Admin client: a notification recipient often isn't the calling
   // request's session (e.g. a partner notifying their Veltron Lead), so
   // this can't go through the cookie-scoped RLS client.
   const admin = createAdminClient();
-  const { data: mailbox } = await admin
-    .from("mailbox_connections")
-    .select("email_address, encrypted_password, smtp_host, smtp_port")
-    .eq("user_id", userId)
-    .eq("is_connected", true)
-    .limit(1)
-    .maybeSingle();
-  if (!mailbox) return;
+  const [{ data: recipient }, { data: mailbox }] = await Promise.all([
+    admin.from("users").select("email").eq("id", userId).maybeSingle(),
+    admin
+      .from("mailbox_connections")
+      .select("email_address, encrypted_password, smtp_host, smtp_port")
+      .eq("email_address", NOTIFICATIONS_SENDER)
+      .eq("is_connected", true)
+      .maybeSingle(),
+  ]);
+  if (!recipient || !mailbox) return;
 
   try {
     await sendMail(
@@ -85,7 +89,7 @@ async function relayNotificationEmail(userId: string, title: string, message?: s
         smtpPort: mailbox.smtp_port,
       },
       {
-        to: mailbox.email_address,
+        to: recipient.email,
         subject: `Veltron Portal: ${title}`,
         html: `<p>${title}</p>${message ? `<p>${message}</p>` : ""}`,
         fromName: "Veltron Portal",
