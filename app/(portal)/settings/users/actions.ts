@@ -11,6 +11,7 @@ import { logAudit } from "@/lib/audit";
 import { isDirector } from "@/lib/permissions";
 import { sendOnboardingLink, getLatestContactEmail } from "@/lib/staff-onboarding";
 import { generateStaffEmail } from "@/lib/staff-email";
+import { createMailbox } from "@/lib/cpanel";
 import type { Role } from "@/types";
 
 export type FormState = { error?: string } | undefined;
@@ -83,6 +84,11 @@ export async function createStaffAccount(
 
   await admin.from("staff_profiles").insert({ user_id: created.user.id, onboarding_complete: false });
 
+  // Real mailbox on the mail server, same throwaway password as the portal
+  // account for now -- both get replaced with whatever the new hire chooses
+  // once they complete onboarding, so they end up with one password for both.
+  const mailboxResult = await createMailbox(companyEmail, placeholderPassword);
+
   const linkResult = await sendOnboardingLink({
     userId: created.user.id,
     contactEmail: parsed.data.contact_email,
@@ -102,8 +108,12 @@ export async function createStaffAccount(
 
   revalidatePath("/settings/users");
   revalidatePath("/hr/onboarding");
-  if (!linkResult.ok) {
-    return { error: `Account created, but the onboarding email failed to send: ${linkResult.error}. Use "Resend onboarding link" from the staff list.` };
+
+  const problems: string[] = [];
+  if (!mailboxResult.ok) problems.push(`Couldn't create their mailbox: ${mailboxResult.error}`);
+  if (!linkResult.ok) problems.push(`Onboarding email failed to send: ${linkResult.error}`);
+  if (problems.length > 0) {
+    return { error: `Account created, but: ${problems.join(" ")} Use "Resend onboarding link" from the staff list once fixed.` };
   }
   return undefined;
 }

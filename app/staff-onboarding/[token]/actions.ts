@@ -2,6 +2,8 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOnboardingLinkByToken } from "@/lib/staff-onboarding";
+import { setMailboxPassword } from "@/lib/cpanel";
+import { encrypt } from "@/lib/encryption";
 import { notifyMany } from "@/lib/notifications";
 
 export type SubmitState = { error?: string; success?: boolean } | undefined;
@@ -88,6 +90,32 @@ export async function submitStaffOnboarding(
   const { error: passwordError } = await admin.auth.admin.updateUserById(userId, { password });
   if (passwordError) return { error: "Couldn't set your password: " + passwordError.message };
 
+  // Same password unlocks their real mailbox too, and it's connected into
+  // the portal's own Email tab right away -- one password, no separate
+  // mail client setup needed.
+  const companyEmail = lookup.link.companyEmail;
+  const mailboxResult = await setMailboxPassword(companyEmail, password);
+  if (mailboxResult.ok) {
+    const host = process.env.MAIL_SERVER_HOST ?? "mail.veltronpartners.com";
+    const imapPort = Number(process.env.MAIL_IMAP_PORT ?? 993);
+    const smtpPort = Number(process.env.MAIL_SMTP_PORT ?? 465);
+    await admin.from("mailbox_connections").upsert(
+      {
+        user_id: userId,
+        email_address: companyEmail,
+        encrypted_password: encrypt(password),
+        imap_host: host,
+        imap_port: imapPort,
+        smtp_host: host,
+        smtp_port: smtpPort,
+        is_connected: true,
+        is_shared: false,
+        last_connection_check: new Date().toISOString(),
+      },
+      { onConflict: "user_id,email_address" },
+    );
+  }
+
   await admin.from("staff_onboarding_links").update({ status: "submitted", submitted_at: new Date().toISOString() }).eq("id", lookup.link.id);
 
   const { data: staff } = await admin.from("users").select("full_name").eq("id", userId).maybeSingle();
@@ -111,7 +139,7 @@ export async function submitStaffOnboarding(
     resource_type: "staff_onboarding",
     resource_id: userId,
     resource_name: staff?.full_name ?? null,
-    new_value: { onboarding_complete: true },
+    new_value: { onboarding_complete: true, mailbox_connected: mailboxResult.ok },
   });
 
   return { success: true };
