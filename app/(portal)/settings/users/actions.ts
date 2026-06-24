@@ -12,6 +12,7 @@ import { isDirector } from "@/lib/permissions";
 import { sendOnboardingLink, getLatestContactEmail } from "@/lib/staff-onboarding";
 import { generateStaffEmail } from "@/lib/staff-email";
 import { createMailbox } from "@/lib/cpanel";
+import { deleteStaffAccount as deleteStaffAccountFully } from "@/lib/staff-deletion";
 import type { Role } from "@/types";
 
 export type FormState = { error?: string } | undefined;
@@ -160,6 +161,31 @@ export async function changeUserRole(userId: string, role: Role) {
   });
 
   revalidatePath("/settings/users");
+}
+
+export async function deleteStaffAccount(userId: string): Promise<{ error?: string } | undefined> {
+  const user = await getCurrentStaffUser();
+  if (!isDirector(user.role)) return { error: "Only a Director can delete staff accounts." };
+  if (userId === user.id) return { error: "You can't delete your own account." };
+
+  const admin = createAdminClient();
+  const { data: target } = await admin.from("users").select("email, full_name").eq("id", userId).maybeSingle();
+  if (!target) return { error: "Account not found." };
+
+  await logAudit({
+    actorId: user.id,
+    action: "deleted",
+    resourceType: "user",
+    resourceId: userId,
+    resourceName: target.full_name,
+    oldValue: { email: target.email },
+  });
+
+  const result = await deleteStaffAccountFully(userId);
+
+  revalidatePath("/settings/users");
+  revalidatePath("/hr/onboarding");
+  return result.ok ? undefined : { error: result.error };
 }
 
 export async function setUserActive(userId: string, isActive: boolean) {

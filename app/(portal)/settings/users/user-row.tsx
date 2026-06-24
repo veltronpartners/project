@@ -1,10 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { changeUserRole, setUserActive, resetUser2fa, resendOnboardingLink } from "./actions";
+import { changeUserRole, setUserActive, resetUser2fa, resendOnboardingLink, deleteStaffAccount } from "./actions";
 import { ROLE_LABELS, type Role, type User } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -19,13 +26,18 @@ export function UserRow({
   user,
   isSelf,
   onboardingComplete,
+  canDelete,
 }: {
   user: User;
   isSelf: boolean;
   onboardingComplete: boolean;
+  canDelete: boolean;
 }) {
   const [resending, setResending] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function handleResend() {
     setResending(true);
@@ -33,6 +45,15 @@ export function UserRow({
     const result = await resendOnboardingLink(user.id);
     setResending(false);
     if (result?.error) setResendError(result.error);
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    setDeleteError(null);
+    const result = await deleteStaffAccount(user.id);
+    setDeleting(false);
+    if (result?.error) setDeleteError(result.error);
+    else setDeleteOpen(false);
   }
 
   return (
@@ -96,6 +117,33 @@ export function UserRow({
             <Button type="button" variant="outline" size="sm" onClick={() => resetUser2fa(user.id)}>
               Reset 2FA
             </Button>
+          )}
+          {canDelete && !isSelf && (
+            <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+              <DialogTrigger asChild>
+                <Button type="button" variant="destructive" size="sm">
+                  Delete
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Delete {user.full_name}'s account?</DialogTitle>
+                </DialogHeader>
+                <p className="text-sm text-text-muted">
+                  This permanently removes their portal login and, if they have one, their real
+                  @veltronpartners.com mailbox. This can't be undone.
+                </p>
+                {deleteError && <p className="text-sm text-danger">{deleteError}</p>}
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="button" variant="destructive" disabled={deleting} onClick={handleDelete}>
+                    {deleting ? "Deleting…" : "Delete permanently"}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
           )}
         </div>
       </td>

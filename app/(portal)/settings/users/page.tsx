@@ -42,6 +42,7 @@ export default async function SettingsUsersPage() {
                 user={u}
                 isSelf={u.id === currentUser.id}
                 onboardingComplete={onboardedByUserId.get(u.id) ?? true}
+                canDelete={isDirector(currentUser.role)}
               />
             ))}
           </tbody>
