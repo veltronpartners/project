@@ -11,6 +11,7 @@ export async function sendMail(
     subject: string;
     html: string;
     fromName?: string;
+    attachments?: { filename: string; content: Buffer }[];
   },
 ): Promise<{ ok: boolean; error?: string }> {
   try {
@@ -28,6 +29,7 @@ export async function sendMail(
       bcc: message.bcc || undefined,
       subject: message.subject,
       html: message.html,
+      attachments: message.attachments,
       headers: { "X-Mailer": "Veltron Portal" },
     });
 

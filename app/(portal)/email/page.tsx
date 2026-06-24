@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
-import { listFolders, listMessages, fetchRawMessage, setMessageFlag } from "@/lib/mail/imap";
+import { listFolders, listMessages, searchMessages, fetchRawMessage, setMessageFlag } from "@/lib/mail/imap";
+import { Input } from "@/components/ui/input";
 import { parseMessage } from "@/lib/mail/parser";
 import { sanitizeEmailHtml } from "@/lib/mail/sanitize";
 import { getMailboxCredentials } from "./actions";
@@ -26,7 +27,7 @@ function quoteBody(message: { from: string; date: string; text: string | null })
 export default async function EmailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mailbox?: string; folder?: string; uid?: string }>;
+  searchParams: Promise<{ mailbox?: string; folder?: string; uid?: string; q?: string }>;
 }) {
   const user = await getCurrentStaffUser();
   const supabase = await createClient();
@@ -84,10 +85,11 @@ export default async function EmailPage({
 
   const activeFolder = params.folder ?? "INBOX";
 
+  const query = params.q?.trim();
   let messages: Awaited<ReturnType<typeof listMessages>> = [];
   if (!folderError) {
     try {
-      messages = await listMessages(creds, activeFolder);
+      messages = query ? await searchMessages(creds, activeFolder, query) : await listMessages(creds, activeFolder);
     } catch (error) {
       folderError = error instanceof Error ? error.message : "Couldn't load messages.";
     }
@@ -115,6 +117,11 @@ export default async function EmailPage({
       </aside>
 
       <section className="w-80 shrink-0 overflow-y-auto rounded-md border border-border">
+        <form method="get" className="border-b border-border p-2">
+          <input type="hidden" name="mailbox" value={activeMailbox} />
+          <input type="hidden" name="folder" value={activeFolder} />
+          <Input name="q" placeholder="Search this folder…" defaultValue={query ?? ""} className="h-8 text-sm" />
+        </form>
         {folderError ? (
           <p className="p-4 text-sm text-danger">{folderError}</p>
         ) : (

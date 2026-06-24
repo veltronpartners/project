@@ -49,6 +49,7 @@ export async function sendEmail(_prevState: FormState, formData: FormData): Prom
   const subject = (formData.get("subject") ?? "").toString();
   const body = (formData.get("body") ?? "").toString();
   const cc = (formData.get("cc") ?? "").toString();
+  const bcc = (formData.get("bcc") ?? "").toString();
 
   if (!from || !to || !subject || !body) {
     return { error: "From, To, Subject, and Body are required." };
@@ -57,13 +58,23 @@ export async function sendEmail(_prevState: FormState, formData: FormData): Prom
   const creds = await getMailboxCredentials(from);
   if (!creds) return { error: "You don't have access to send from that mailbox." };
 
+  const files = formData.getAll("attachments").filter((f): f is File => f instanceof File && f.size > 0);
+  const attachments = await Promise.all(
+    files.map(async (file) => ({
+      filename: file.name,
+      content: Buffer.from(await file.arrayBuffer()),
+    })),
+  );
+
   const signature = `<p>${user.full_name}<br/>Veltron Partners Limited<br/>${from}</p>`;
   const result = await sendMail(creds, {
     to,
     cc: cc || undefined,
+    bcc: bcc || undefined,
     subject,
     html: `<div>${body.replace(/\n/g, "<br/>")}</div><hr/>${signature}`,
     fromName: user.full_name,
+    attachments: attachments.length > 0 ? attachments : undefined,
   });
   if (!result.ok) return { error: "Send failed: " + result.error };
 

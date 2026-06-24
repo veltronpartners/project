@@ -68,9 +68,15 @@ export function ComposeDialog({
             <Label htmlFor="to">To</Label>
             <Input id="to" name="to" type="email" required defaultValue={prefill?.to ?? ""} />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="cc">Cc</Label>
-            <Input id="cc" name="cc" />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="cc">Cc</Label>
+              <Input id="cc" name="cc" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bcc">Bcc</Label>
+              <Input id="bcc" name="bcc" />
+            </div>
           </div>
           <div className="space-y-1">
             <Label htmlFor="subject">Subject</Label>
@@ -79,6 +85,10 @@ export function ComposeDialog({
           <div className="space-y-1">
             <Label htmlFor="body">Message</Label>
             <Textarea id="body" name="body" rows={8} required defaultValue={prefill?.body ?? ""} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="attachments">Attachments</Label>
+            <Input id="attachments" name="attachments" type="file" multiple />
           </div>
           {state?.error && <p className="text-sm text-danger">{state.error}</p>}
           <Button type="submit" disabled={pending} className="w-full">
