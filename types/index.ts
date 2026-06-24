@@ -374,7 +374,11 @@ export interface ChatChannel {
   id: string;
   type: "group" | "direct";
   name: string | null;
+  purpose: string | null;
+  status: "pending" | "active" | "rejected";
   created_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
   created_at: string;
 }
 

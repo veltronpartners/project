@@ -4,9 +4,13 @@ import { createClient } from "@/lib/supabase/server";
 import { NewDirectMessageMenu } from "@/components/chat/NewDirectMessageMenu";
 import { NewGroupDialog } from "@/components/chat/NewGroupDialog";
 import { ChatThread } from "@/components/chat/ChatThread";
+import { DecideGroupChatForm } from "@/components/chat/DecideGroupChatForm";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types";
+
+const GROUP_CREATOR_ROLES = ["director", "hr_officer", "veltron_lead"];
+const GROUP_APPROVER_ROLES = ["director", "hr_officer"];
 
 export default async function ChatPage({
   searchParams,
@@ -14,6 +18,8 @@ export default async function ChatPage({
   searchParams: Promise<{ channel?: string }>;
 }) {
   const user = await getCurrentStaffUser();
+  const canCreateGroup = GROUP_CREATOR_ROLES.includes(user.role);
+  const canDecideGroup = GROUP_APPROVER_ROLES.includes(user.role);
   const { channel: activeChannelId } = await searchParams;
   const supabase = await createClient();
 
@@ -78,13 +84,47 @@ export default async function ChatPage({
         .limit(200)
     : { data: [] };
 
+  let pendingGroups: { id: string; name: string | null; purpose: string | null; created_by: string | null; members: string[] }[] = [];
+  if (canDecideGroup) {
+    const { data: pending } = await supabase
+      .from("chat_channels")
+      .select("id, name, purpose, created_by")
+      .eq("type", "group")
+      .eq("status", "pending");
+    if (pending && pending.length > 0) {
+      const { data: pendingMembers } = await supabase
+        .from("chat_channel_members")
+        .select("channel_id, user_id")
+        .in("channel_id", pending.map((p) => p.id));
+      pendingGroups = pending.map((p) => ({
+        ...p,
+        members: (pendingMembers ?? []).filter((m) => m.channel_id === p.id).map((m) => nameById.get(m.user_id) ?? "Unknown"),
+      }));
+    }
+  }
+
   return (
     <div className="flex h-[calc(100vh-7rem)] gap-4">
       <aside className="w-64 shrink-0 space-y-3 overflow-y-auto">
         <div className="space-y-2">
           <NewDirectMessageMenu team={team ?? []} />
-          <NewGroupDialog team={team ?? []} />
+          {canCreateGroup && <NewGroupDialog team={team ?? []} />}
         </div>
+        {pendingGroups.length > 0 && (
+          <div className="space-y-2 rounded-md border border-veltron-gold/30 bg-veltron-gold-muted/30 p-2">
+            <p className="text-xs font-semibold">Awaiting your approval</p>
+            {pendingGroups.map((g) => (
+              <div key={g.id} className="space-y-1 rounded-md bg-card p-2 text-xs">
+                <p className="font-medium">{g.name}</p>
+                <p className="text-text-muted">{g.purpose}</p>
+                <p className="text-text-muted">
+                  By {nameById.get(g.created_by ?? "") ?? "Unknown"} · {g.members.join(", ")}
+                </p>
+                <DecideGroupChatForm channelId={g.id} />
+              </div>
+            ))}
+          </div>
+        )}
         <nav className="space-y-1">
           {channelList.length === 0 ? (
             <p className="px-2 text-sm text-text-muted">No conversations yet — start one above.</p>
@@ -103,6 +143,16 @@ export default async function ChatPage({
                   <span className="truncate">{c.displayName}</span>
                   {c.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-veltron-gold" />}
                 </div>
+                {c.type === "group" && c.status !== "active" && (
+                  <span
+                    className={cn(
+                      "text-[10px] font-medium",
+                      c.status === "pending" ? "text-veltron-gold" : "text-danger",
+                    )}
+                  >
+                    {c.status === "pending" ? "Pending approval" : "Not approved"}
+                  </span>
+                )}
                 {c.lastMessage && (
                   <p className="truncate text-xs text-text-muted">{c.lastMessage.body}</p>
                 )}
@@ -119,6 +169,13 @@ export default async function ChatPage({
             initialMessages={(activeMessages ?? []) as ChatMessage[]}
             currentUserId={user.id}
             nameById={nameById}
+            disabledReason={
+              activeChannel.type === "group" && activeChannel.status === "pending"
+                ? "This group chat is awaiting approval from a Director or HR. Messaging will open up once it's approved."
+                : activeChannel.type === "group" && activeChannel.status === "rejected"
+                  ? "This group chat was not approved, so messaging is disabled."
+                  : null
+            }
           />
         ) : (
           <div className="flex h-full items-center justify-center">

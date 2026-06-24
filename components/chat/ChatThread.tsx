@@ -13,11 +13,13 @@ export function ChatThread({
   initialMessages,
   currentUserId,
   nameById,
+  disabledReason,
 }: {
   channelId: string;
   initialMessages: ChatMessage[];
   currentUserId: string;
   nameById: Map<string, string>;
+  disabledReason?: string | null;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -82,32 +84,38 @@ export function ChatThread({
         })}
         <div ref={bottomRef} />
       </div>
-      <form
-        action={async (formData) => {
-          const textarea = formData.get("body");
-          await formAction(formData);
-          if (textarea) {
-            const el = document.getElementById("chat-body-input") as HTMLTextAreaElement | null;
-            if (el) el.value = "";
-          }
-        }}
-        className="flex items-end gap-2 border-t border-border p-3"
-      >
-        <Textarea
-          id="chat-body-input"
-          name="body"
-          rows={1}
-          placeholder="Message…"
-          className="resize-none"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.currentTarget.form?.requestSubmit();
-              e.preventDefault();
+      {disabledReason ? (
+        <div className="border-t border-border bg-muted/40 p-3 text-center text-sm text-text-muted">
+          {disabledReason}
+        </div>
+      ) : (
+        <form
+          action={async (formData) => {
+            const textarea = formData.get("body");
+            await formAction(formData);
+            if (textarea) {
+              const el = document.getElementById("chat-body-input") as HTMLTextAreaElement | null;
+              if (el) el.value = "";
             }
           }}
-        />
-        <Button type="submit">Send</Button>
-      </form>
+          className="flex items-end gap-2 border-t border-border p-3"
+        >
+          <Textarea
+            id="chat-body-input"
+            name="body"
+            rows={1}
+            placeholder="Message…"
+            className="resize-none"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.currentTarget.form?.requestSubmit();
+                e.preventDefault();
+              }
+            }}
+          />
+          <Button type="submit">Send</Button>
+        </form>
+      )}
     </div>
   );
 }
