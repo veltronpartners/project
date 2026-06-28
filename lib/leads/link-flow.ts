@@ -1,9 +1,9 @@
 import "server-only";
 import { randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { initializeTransaction, verifyTransaction } from "@/lib/payments/paystack";
+import { initializeTransaction, verifyTransaction } from "@/lib/payments/flutterwave";
 
-export const ONBOARDING_FEE_KOBO = 10_000_000; // ₦100,000
+export const ONBOARDING_FEE_KOBO = 25_000_000; // ₦250,000
 
 export function generateLinkToken(): string {
   return randomBytes(24).toString("hex");
@@ -101,9 +101,9 @@ export async function recordLeadSubmission(params: {
 }
 
 /** Onboarding forms require payment before the submission counts as complete.
- * Creates a pending submission, starts a Paystack transaction, and returns
- * the URL to redirect the respondent to. The link itself stays "active" so
- * they can retry if the payment fails or is abandoned. */
+ * Creates a pending submission, starts a Flutterwave transaction, and
+ * returns the URL to redirect the respondent to. The link itself stays
+ * "active" so they can retry if the payment fails or is abandoned. */
 export async function initiateOnboardingPayment(params: {
   token: string;
   respondentName: string;
@@ -138,6 +138,7 @@ export async function initiateOnboardingPayment(params: {
 
   const result = await initializeTransaction({
     email: params.respondentEmail,
+    name: params.respondentName,
     amountKobo: ONBOARDING_FEE_KOBO,
     reference,
     callbackUrl: `${params.origin}/respond/${params.token}/payment-callback`,
@@ -148,23 +149,27 @@ export async function initiateOnboardingPayment(params: {
   return { ok: true, redirectUrl: result.authorizationUrl };
 }
 
-/** Verifies a Paystack reference and, if successful, finalizes the
- * submission (sets submitted_at, marks the link submitted). Safe to call
- * more than once for the same reference — already-paid rows are left alone. */
+/** Verifies a Flutterwave transaction by ITS OWN id (not our reference --
+ * Flutterwave's redirect only gives back transaction_id), then cross-checks
+ * the txRef it returns against our own lead_form_submissions row before
+ * finalizing. Safe to call more than once for the same transaction —
+ * already-paid rows are left alone. */
 export async function confirmOnboardingPayment(
-  reference: string,
+  flutterwaveTransactionId: string,
 ): Promise<{ status: "paid" | "failed" | "not_found" }> {
   const admin = createAdminClient();
+  const result = await verifyTransaction(flutterwaveTransactionId);
+  if (!result.ok) return { status: "not_found" };
+
   const { data: submission } = await admin
     .from("lead_form_submissions")
     .select("id, token_id, payment_status")
-    .eq("payment_reference", reference)
+    .eq("payment_reference", result.txRef)
     .maybeSingle();
   if (!submission) return { status: "not_found" };
   if (submission.payment_status === "paid") return { status: "paid" };
 
-  const result = await verifyTransaction(reference);
-  if (!result.ok || !result.success) {
+  if (!result.success) {
     await admin.from("lead_form_submissions").update({ payment_status: "failed" }).eq("id", submission.id);
     return { status: "failed" };
   }

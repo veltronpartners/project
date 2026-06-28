@@ -6,13 +6,17 @@ export default async function PaymentCallbackPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ reference?: string; trxref?: string }>;
+  searchParams: Promise<{ transaction_id?: string; status?: string }>;
 }) {
   const { token } = await params;
-  const { reference, trxref } = await searchParams;
-  const ref = reference || trxref;
+  const { transaction_id, status } = await searchParams;
 
-  const result = ref ? await confirmOnboardingPayment(ref) : { status: "not_found" as const };
+  const result =
+    status === "cancelled"
+      ? { status: "failed" as const }
+      : transaction_id
+        ? await confirmOnboardingPayment(transaction_id)
+        : { status: "not_found" as const };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-6">
@@ -21,7 +25,7 @@ export default async function PaymentCallbackPage({
           <>
             <h1 className="font-heading text-2xl font-semibold text-success">Payment received</h1>
             <p className="mt-3 text-sm text-text-muted">
-              Thank you — your ₦100,000 onboarding payment was successful and your application has been submitted.
+              Thank you — your ₦250,000 onboarding payment was successful and your application has been submitted.
               Someone from Veltron Partners will review it and follow up.
             </p>
           </>

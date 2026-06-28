@@ -1,3 +1,4 @@
+// RETIRED: superseded by lib/payments/flutterwave.ts — kept for reference / quick rollback only.
 import "server-only";
 import { createHmac } from "crypto";
 

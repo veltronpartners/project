@@ -1,3 +1,8 @@
+// RETIRED: the onboarding-fee flow now uses Flutterwave (see
+// app/api/flutterwave/webhook/route.ts). Left in place but inert -- if this
+// is ever hit it just fails the confirmOnboardingPayment lookup harmlessly,
+// since that function now expects a Flutterwave transaction id, not a
+// Paystack reference.
 import { NextResponse } from "next/server";
 import { verifyWebhookSignature } from "@/lib/payments/paystack";
 import { confirmOnboardingPayment } from "@/lib/leads/link-flow";
