@@ -151,6 +151,12 @@ function IntakeStageHeader({ engagement, stage }: { engagement: Engagement; stag
           <h1 className="font-heading text-2xl font-semibold">{engagement.company_name}</h1>
         </div>
         <div className="flex gap-2">
+          <Link
+            href={`/intake/${engagement.id}/payments`}
+            className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted/30"
+          >
+            Payments
+          </Link>
           {stage > 1 && (
             <Link
               href={`/intake/${engagement.id}/stage/${stage - 1}`}

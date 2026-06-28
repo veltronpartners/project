@@ -304,6 +304,20 @@ export interface FormLinkToken {
   created_at: string;
 }
 
+export interface EngagementPayment {
+  id: string;
+  engagement_id: string;
+  amount_kobo: number;
+  description: string;
+  token: string;
+  status: "pending" | "paid" | "expired" | "cancelled";
+  flutterwave_tx_ref: string | null;
+  created_by: string | null;
+  paid_at: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
 export interface LeadFormSubmission {
   id: string;
   token_id: string;
