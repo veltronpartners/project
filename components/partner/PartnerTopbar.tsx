@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { signOut } from "@/lib/auth/actions";
+import { SignOutButton } from "@/components/shared/SignOutButton";
 import { PartnerMobileNav } from "@/components/partner/PartnerSidebar";
 import { PartnerNotificationBell } from "@/components/partner/PartnerNotificationBell";
 import { BackButton } from "@/components/layout/BackButton";
@@ -57,13 +57,9 @@ export function PartnerTopbar({
               <div className="text-xs text-text-muted">{partner.email}</div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <form action={signOut}>
-              <DropdownMenuItem asChild>
-                <button type="submit" className="w-full text-left">
-                  Sign out
-                </button>
-              </DropdownMenuItem>
-            </form>
+            <DropdownMenuItem asChild>
+              <SignOutButton redirectTo="/partner-login" />
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

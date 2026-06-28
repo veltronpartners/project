@@ -1,6 +1,6 @@
 import type { Notification, User } from "@/types";
 import { ROLE_LABELS } from "@/types";
-import { signOut } from "@/lib/auth/actions";
+import { SignOutButton } from "@/components/shared/SignOutButton";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { MobileNav } from "@/components/layout/Sidebar";
 import { BackButton } from "@/components/layout/BackButton";
@@ -58,13 +58,9 @@ export function Topbar({ user, notifications }: { user: User; notifications: Not
               <a href="/settings/profile">Profile settings</a>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <form action={signOut}>
-              <DropdownMenuItem asChild>
-                <button type="submit" className="w-full text-left">
-                  Sign out
-                </button>
-              </DropdownMenuItem>
-            </form>
+            <DropdownMenuItem asChild>
+              <SignOutButton redirectTo="/login" />
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

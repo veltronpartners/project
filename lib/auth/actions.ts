@@ -134,7 +134,19 @@ export async function generateTotpSetupData() {
 
   const { isStaff, row } = await getActorContext(user.id);
   if (row?.two_factor_exempt) redirect(isStaff ? "/dashboard" : "/partner/dashboard");
-  if (row?.two_factor_enabled) redirect("/2fa-verify");
+  if (row?.two_factor_enabled) {
+    // Completing setup below sets the 2FA cookie directly (confirmTotpSetup)
+    // without an explicit redirect, so the client can show the backup-codes
+    // screen before navigating away itself. Server Actions trigger an
+    // automatic re-render of the current route on completion though, which
+    // re-runs this exact check -- without this cookie carve-out, that
+    // re-render would see two_factor_enabled now true and redirect to
+    // /2fa-verify, bouncing the user into a second, redundant verification
+    // and skipping the one-time backup-codes display entirely.
+    const cookieStore = await cookies();
+    const alreadyVerifiedThisSession = cookieStore.get(isStaff ? STAFF_2FA_COOKIE : PARTNER_2FA_COOKIE);
+    if (!alreadyVerifiedThisSession) redirect("/2fa-verify");
+  }
 
   const label = `${row?.full_name ?? user.email} (${user.email})`;
   const { secretBase32, uri } = generateTotpSecret(label);
@@ -255,11 +267,16 @@ export async function verifyTfa(
   redirect(isStaff ? "/dashboard" : "/partner/dashboard");
 }
 
+// No redirect() here deliberately -- this used to redirect server-side, but
+// that's a soft/client-mediated navigation in the App Router, which can
+// leave a previous session's in-memory JS state (Supabase realtime
+// subscriptions, component state, etc.) alive across an account switch on
+// the same device. Callers do a hard `window.location` navigation instead,
+// which guarantees a fully fresh JS context for whoever logs in next.
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   const cookieStore = await cookies();
   cookieStore.delete(STAFF_2FA_COOKIE);
   cookieStore.delete(PARTNER_2FA_COOKIE);
-  redirect("/login");
 }
