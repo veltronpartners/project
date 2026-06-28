@@ -101,3 +101,46 @@ export async function disconnectNotion() {
   await logAudit({ actorId: user.id, action: "updated", resourceType: "integration_settings", resourceName: "notion", newValue: { disconnected: true } });
   revalidatePath("/settings/integrations");
 }
+
+export async function savePathwaveSettings(_prevState: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentStaffUser();
+  if (!isDirector(user.role)) return { error: "Only a Director can manage integrations." };
+
+  const apiKey = (formData.get("api_key") ?? "").toString().trim();
+  if (!apiKey) return { error: "An API key is required." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("integration_settings").upsert(
+    {
+      integration: "pathwave",
+      encrypted_secret: encrypt(apiKey),
+      config: { base_url: "https://pathwavev1-production.up.railway.app/v1" },
+      is_connected: true,
+      last_synced_at: new Date().toISOString(),
+      updated_by: user.id,
+    },
+    { onConflict: "integration" },
+  );
+  if (error) return { error: error.message };
+
+  await logAudit({
+    actorId: user.id,
+    action: "updated",
+    resourceType: "integration_settings",
+    resourceName: "pathwave",
+  });
+
+  revalidatePath("/settings/integrations");
+  return { success: "PathWave connected." };
+}
+
+export async function disconnectPathwave() {
+  const user = await getCurrentStaffUser();
+  if (!isDirector(user.role)) return;
+
+  const supabase = await createClient();
+  await supabase.from("integration_settings").update({ is_connected: false }).eq("integration", "pathwave");
+
+  await logAudit({ actorId: user.id, action: "updated", resourceType: "integration_settings", resourceName: "pathwave", newValue: { disconnected: true } });
+  revalidatePath("/settings/integrations");
+}

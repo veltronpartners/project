@@ -1,7 +1,7 @@
 import "server-only";
 import * as OTPAuth from "otpauth";
 import QRCode from "qrcode";
-import { randomBytes, createHash } from "crypto";
+import { randomBytes, randomInt, createHash } from "crypto";
 
 const ISSUER = "Veltron Partners";
 const BACKUP_CODE_COUNT = 10;
@@ -47,6 +47,12 @@ export function generateBackupCodes(): string[] {
 
 export function hashBackupCode(code: string): string {
   return createHash("sha256").update(code.trim().toLowerCase()).digest("hex");
+}
+
+/** 6-digit code for SMS-delivered backup 2FA verification. Hash with
+ * hashBackupCode before storing -- never store the plain code. */
+export function generateSmsOtpCode(): string {
+  return String(randomInt(100000, 1000000));
 }
 
 /** Returns the remaining hashed codes with the matched one removed, or null if no match. */

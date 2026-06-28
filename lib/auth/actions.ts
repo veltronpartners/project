@@ -12,7 +12,9 @@ import {
   generateBackupCodes,
   hashBackupCode,
   consumeBackupCode,
+  generateSmsOtpCode,
 } from "@/lib/auth/totp";
+import { sendSms } from "@/lib/pathwave";
 
 const STAFF_2FA_COOKIE = "veltron-2fa";
 const PARTNER_2FA_COOKIE = "veltron-partner-2fa";
@@ -27,11 +29,14 @@ const loginSchema = z.object({
 export type ActionState = { error?: string } | undefined;
 export type TotpSetupState = { error?: string; backupCodes?: string[] } | undefined;
 
+const ACTOR_COLUMNS =
+  "id, full_name, phone, two_factor_enabled, two_factor_secret, two_factor_backup_codes, two_factor_exempt, sms_otp_code_hash, sms_otp_expires_at";
+
 async function getActorContext(userId: string) {
   const supabase = await createClient();
   const { data: staffRow } = await supabase
     .from("users")
-    .select("id, full_name, two_factor_enabled, two_factor_secret, two_factor_backup_codes, two_factor_exempt")
+    .select(ACTOR_COLUMNS)
     .eq("id", userId)
     .maybeSingle();
 
@@ -41,11 +46,40 @@ async function getActorContext(userId: string) {
 
   const { data: partnerRow } = await supabase
     .from("partner_contacts")
-    .select("id, full_name, two_factor_enabled, two_factor_secret, two_factor_backup_codes, two_factor_exempt")
+    .select(ACTOR_COLUMNS)
     .eq("id", userId)
     .maybeSingle();
 
   return { table: "partner_contacts" as const, isStaff: false, row: partnerRow };
+}
+
+const SMS_OTP_TTL_MINUTES = 10;
+
+export async function requestSmsOtp(): Promise<{ error?: string; success?: boolean }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { table, row } = await getActorContext(user.id);
+  if (!row?.two_factor_secret) return { error: "Set up 2FA first." };
+  if (!row.phone) return { error: "No phone number on file — ask a Director to add one to your profile." };
+
+  const code = generateSmsOtpCode();
+  const { error: updateError } = await supabase
+    .from(table)
+    .update({
+      sms_otp_code_hash: hashBackupCode(code),
+      sms_otp_expires_at: new Date(Date.now() + SMS_OTP_TTL_MINUTES * 60 * 1000).toISOString(),
+    })
+    .eq("id", user.id);
+  if (updateError) return { error: "Couldn't generate a code. Try again." };
+
+  const result = await sendSms(row.phone, `Your Veltron Partners verification code is ${code}. It expires in ${SMS_OTP_TTL_MINUTES} minutes.`);
+  if (!result.ok) return { error: "Couldn't send the SMS: " + result.error };
+
+  return { success: true };
 }
 
 export async function login(
@@ -190,8 +224,22 @@ export async function verifyTfa(
     }
   }
 
+  if (
+    !verified &&
+    row.sms_otp_code_hash &&
+    row.sms_otp_expires_at &&
+    new Date(row.sms_otp_expires_at) > new Date() &&
+    hashBackupCode(token) === row.sms_otp_code_hash
+  ) {
+    verified = true;
+    await supabase
+      .from(table)
+      .update({ sms_otp_code_hash: null, sms_otp_expires_at: null })
+      .eq("id", user.id);
+  }
+
   if (!verified) {
-    return { error: "Invalid code. Check your authenticator app or try a backup code." };
+    return { error: "Invalid code. Check your authenticator app, try a backup code, or request an SMS code." };
   }
 
   const isStaff = table === "users";

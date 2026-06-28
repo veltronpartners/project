@@ -6,7 +6,10 @@ import { EmptyState } from "@/components/dashboard/EmptyState";
 import { ExportCsvButton } from "@/components/shared/ExportCsvButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ContactsTable } from "./contacts-table";
 import type { Contact } from "@/types";
+
+const CAMPAIGN_ROLES = ["director", "secretary"];
 
 export default async function ContactsListPage({
   searchParams,
@@ -58,38 +61,7 @@ export default async function ContactsListPage({
       {rows.length === 0 ? (
         <EmptyState message="No contacts yet — add your first one." />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-text-muted">
-              <tr>
-                <th className="px-4 py-2 font-medium">Name</th>
-                <th className="px-4 py-2 font-medium">Organisation</th>
-                <th className="px-4 py-2 font-medium">Type</th>
-                <th className="px-4 py-2 font-medium">Email</th>
-                <th className="px-4 py-2 font-medium">Phone</th>
-                <th className="px-4 py-2 font-medium">Last Contact</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.id} className="border-t border-border hover:bg-muted/30">
-                  <td className="px-4 py-2">
-                    <Link href={`/contacts/${c.id}`} className="font-medium hover:underline">
-                      {c.full_name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2 text-text-muted">{c.organisation ?? "—"}</td>
-                  <td className="px-4 py-2 text-text-muted">{c.contact_type ?? "—"}</td>
-                  <td className="px-4 py-2 text-text-muted">{c.email ?? "—"}</td>
-                  <td className="px-4 py-2 text-text-muted">{c.phone ?? "—"}</td>
-                  <td className="px-4 py-2 text-text-muted">
-                    {c.last_contact ? new Date(c.last_contact).toLocaleDateString() : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ContactsTable rows={rows} canSendCampaign={CAMPAIGN_ROLES.includes(user.role)} />
       )}
     </div>
   );

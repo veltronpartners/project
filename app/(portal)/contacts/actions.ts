@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
 import { canEdit } from "@/lib/permissions";
+import { sendSms, sendEmail, sendWhatsapp } from "@/lib/pathwave";
 
 export type FormState = { error?: string } | undefined;
 
@@ -138,4 +139,81 @@ export async function archiveContact(id: string) {
 
   revalidatePath("/contacts");
   revalidatePath(`/contacts/${id}`);
+}
+
+export type CampaignState = { error?: string; sent?: number; failed?: number } | undefined;
+
+const CAMPAIGN_ROLES = ["director", "secretary"];
+
+export async function sendCampaign(
+  _prevState: CampaignState,
+  formData: FormData,
+): Promise<CampaignState> {
+  const user = await getCurrentStaffUser();
+  if (!CAMPAIGN_ROLES.includes(user.role)) {
+    return { error: "Only Directors and the Secretary can send campaigns." };
+  }
+
+  const channel = (formData.get("channel") ?? "").toString() as "sms" | "email" | "whatsapp";
+  const subject = (formData.get("subject") ?? "").toString().trim();
+  const message = (formData.get("message") ?? "").toString().trim();
+  const contactIds = formData.getAll("contact_ids").map(String);
+
+  if (!["sms", "email", "whatsapp"].includes(channel)) return { error: "Choose a channel." };
+  if (!message) return { error: "Message is required." };
+  if (channel === "email" && !subject) return { error: "Subject is required for email." };
+  if (contactIds.length === 0) return { error: "No contacts selected." };
+
+  const supabase = await createClient();
+  const { data: contacts } = await supabase.from("contacts").select("id, email, phone").in("id", contactIds);
+
+  let sent = 0;
+  let failed = 0;
+  for (const contact of contacts ?? []) {
+    const destination = channel === "email" ? contact.email : contact.phone;
+    if (!destination) {
+      failed++;
+      await supabase.from("contact_campaign_sends").insert({
+        contact_id: contact.id,
+        channel,
+        subject: channel === "email" ? subject : null,
+        message,
+        status: "failed",
+        error: `No ${channel === "email" ? "email" : "phone"} on file`,
+        sent_by: user.id,
+      });
+      continue;
+    }
+
+    const result =
+      channel === "email"
+        ? await sendEmail(destination, subject, message)
+        : channel === "whatsapp"
+          ? await sendWhatsapp(destination, message)
+          : await sendSms(destination, message);
+
+    if (result.ok) sent++;
+    else failed++;
+
+    await supabase.from("contact_campaign_sends").insert({
+      contact_id: contact.id,
+      channel,
+      subject: channel === "email" ? subject : null,
+      message,
+      status: result.ok ? "sent" : "failed",
+      error: result.ok ? null : result.error,
+      sent_by: user.id,
+    });
+  }
+
+  await logAudit({
+    actorId: user.id,
+    action: "created",
+    resourceType: "contact_campaign",
+    resourceName: `${channel} campaign to ${contactIds.length} contact(s)`,
+    newValue: { channel, sent, failed },
+  });
+
+  revalidatePath("/contacts");
+  return { sent, failed };
 }

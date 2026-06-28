@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SlackForm } from "./slack-form";
 import { NotionForm } from "./notion-form";
-import { disconnectSlack, disconnectNotion } from "./actions";
+import { PathwaveForm } from "./pathwave-form";
+import { disconnectSlack, disconnectNotion, disconnectPathwave } from "./actions";
 
 export default async function IntegrationsPage() {
   const user = await getCurrentStaffUser();
@@ -16,6 +17,7 @@ export default async function IntegrationsPage() {
   const { data: settings } = await supabase.from("integration_settings").select("*");
   const slack = settings?.find((s) => s.integration === "slack");
   const notion = settings?.find((s) => s.integration === "notion");
+  const pathwave = settings?.find((s) => s.integration === "pathwave");
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -57,6 +59,29 @@ export default async function IntegrationsPage() {
           </div>
         </div>
         <NotionForm />
+      </section>
+
+      <section className="space-y-4 rounded-md border border-border p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-heading text-lg font-medium">PathWave</h2>
+          <div className="flex items-center gap-2">
+            <Badge variant={pathwave?.is_connected ? "default" : "outline"}>
+              {pathwave?.is_connected ? "Connected" : "Disconnected"}
+            </Badge>
+            {pathwave?.is_connected && (
+              <form action={disconnectPathwave}>
+                <Button type="submit" variant="outline" size="sm">
+                  Disconnect
+                </Button>
+              </form>
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-text-muted">
+          Used for bulk SMS/Email/WhatsApp campaigns to Contacts (director and secretary only) and SMS backup
+          codes for two-factor authentication.
+        </p>
+        <PathwaveForm />
       </section>
 
       <section className="space-y-2 rounded-md border border-border p-4">
