@@ -47,6 +47,8 @@ const ATTRIBUTION_REFS: [string, string][] = [
   ["signature_signers", "internal_user_id"],
   ["staff_onboarding_links", "created_by"],
   ["staff_profiles", "reporting_to"],
+  ["password_reset_links", "created_by"],
+  ["engagement_payments", "created_by"],
 ];
 
 /** Fully removes a staff account: nulls out attribution references
