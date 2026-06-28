@@ -12,7 +12,7 @@ export default async function NewJobOpeningPage() {
   const { data: managers } = await supabase
     .from("users")
     .select("id, full_name")
-    .in("role", ["director", "veltron_lead", "hr_officer"])
+    .in("role", ["director", "veltron_lead", "cpo"])
     .order("full_name");
 
   return (

@@ -9,7 +9,7 @@ import { ResendOnboardingLinkButton } from "./resend-onboarding-link-button";
 import type { OnboardingTask, User } from "@/types";
 
 function canManage(role: string) {
-  return role === "director" || role === "hr_officer";
+  return role === "director" || role === "cpo";
 }
 
 export default async function OnboardingTrackerPage() {

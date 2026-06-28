@@ -3,7 +3,7 @@ export type Role =
   | "veltron_lead"
   | "partnerships_officer"
   | "finance_officer"
-  | "hr_officer"
+  | "cpo"
   | "compliance_officer"
   | "secretary"
   | "staff";
@@ -13,7 +13,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   veltron_lead: "Veltron Lead",
   partnerships_officer: "Partnerships Officer",
   finance_officer: "Finance Officer",
-  hr_officer: "HR Officer",
+  cpo: "CPO",
   compliance_officer: "Compliance Officer",
   secretary: "Secretary / Assistant",
   staff: "General Staff",

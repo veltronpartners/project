@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types";
 
-const GROUP_CREATOR_ROLES = ["director", "hr_officer", "veltron_lead"];
-const GROUP_APPROVER_ROLES = ["director", "hr_officer"];
+const GROUP_CREATOR_ROLES = ["director", "cpo", "veltron_lead"];
+const GROUP_APPROVER_ROLES = ["director", "cpo"];
 
 export default async function ChatPage({
   searchParams,

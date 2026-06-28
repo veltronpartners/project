@@ -12,7 +12,7 @@ export default async function PerformancePage() {
   const user = await getCurrentStaffUser();
   if (!hasAccess(user.role, "hr") || user.role === "staff") redirect("/dashboard");
 
-  const canManage = user.role === "director" || user.role === "hr_officer";
+  const canManage = user.role === "director" || user.role === "cpo";
   const supabase = await createClient();
 
   const [{ data: cycles }, { data: staff }] = await Promise.all([

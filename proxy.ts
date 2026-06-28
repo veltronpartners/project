@@ -12,6 +12,7 @@ function isPublicAsset(pathname: string) {
     pathname.startsWith("/sign/") ||
     pathname.startsWith("/respond/") ||
     pathname.startsWith("/staff-onboarding/") ||
+    pathname.startsWith("/reset-password/") ||
     pathname === "/partner-login"
   );
 }

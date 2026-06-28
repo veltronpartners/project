@@ -8,6 +8,11 @@ import { applyApprovalDecision } from "@/lib/approvals/apply";
 
 export type FormState = { error?: string } | undefined;
 
+// CPO holds standing approval authority over these three HR-domain
+// categories -- can decide them even when not personally routed the
+// request, the same way a Director can decide anything.
+const CPO_APPROVAL_CATEGORIES = ["chat_group", "hr_action", "user_management"];
+
 export async function decideApproval(
   requestId: string,
   decision: "approved" | "declined" | "more_info_requested",
@@ -24,8 +29,8 @@ export async function decideApproval(
     .maybeSingle();
   if (!request) return { error: "Approval request not found." };
 
-  const isChatGroupHr = request.category === "chat_group" && user.role === "hr_officer";
-  if (request.routed_to_user_id !== user.id && user.role !== "director" && !isChatGroupHr) {
+  const isCpoAuthorized = CPO_APPROVAL_CATEGORIES.includes(request.category) && user.role === "cpo";
+  if (request.routed_to_user_id !== user.id && user.role !== "director" && !isCpoAuthorized) {
     return { error: "This request isn't routed to you." };
   }
 

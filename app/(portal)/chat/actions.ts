@@ -9,8 +9,8 @@ import { logAudit } from "@/lib/audit";
 
 export type FormState = { error?: string } | undefined;
 
-const GROUP_CREATOR_ROLES = ["director", "hr_officer", "veltron_lead"];
-const GROUP_APPROVER_ROLES = ["director", "hr_officer"];
+const GROUP_CREATOR_ROLES = ["director", "cpo", "veltron_lead"];
+const GROUP_APPROVER_ROLES = ["director", "cpo"];
 
 function canCreateGroup(role: string) {
   return GROUP_CREATOR_ROLES.includes(role);

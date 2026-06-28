@@ -18,7 +18,7 @@ export default async function ReviewPage({
   if (!reviewRow) notFound();
   const review = reviewRow as PerformanceReview;
 
-  const isReviewer = review.reviewer_id === user.id || isDirector(user.role) || user.role === "hr_officer";
+  const isReviewer = review.reviewer_id === user.id || isDirector(user.role) || user.role === "cpo";
   const isReviewee = review.user_id === user.id;
   if (!isReviewer && !isReviewee) notFound();
 

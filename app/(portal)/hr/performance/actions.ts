@@ -11,7 +11,7 @@ import { isDirector } from "@/lib/permissions";
 export type FormState = { error?: string } | undefined;
 
 function canManageHr(role: string) {
-  return role === "director" || role === "hr_officer";
+  return role === "director" || role === "cpo";
 }
 
 const cycleSchema = z.object({
@@ -85,7 +85,7 @@ export async function submitReview(reviewId: string, _prevState: FormState, form
   const { data: review } = await supabase.from("performance_reviews").select("user_id, reviewer_id").eq("id", reviewId).maybeSingle();
   if (!review) return { error: "Review not found." };
 
-  const isReviewer = review.reviewer_id === user.id || isDirector(user.role) || user.role === "hr_officer";
+  const isReviewer = review.reviewer_id === user.id || isDirector(user.role) || user.role === "cpo";
   const isReviewee = review.user_id === user.id;
   if (!isReviewer && !isReviewee) return { error: "You don't have permission to edit this review." };
 

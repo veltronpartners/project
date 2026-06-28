@@ -11,7 +11,7 @@ export default async function PayrollPage({
 }) {
   const { id } = await params;
   const currentUser = await getCurrentStaffUser();
-  const canManage = currentUser.role === "director" || currentUser.role === "hr_officer";
+  const canManage = currentUser.role === "director" || currentUser.role === "cpo";
   const isSelf = currentUser.id === id;
   if (!canManage && !isSelf) redirect("/dashboard");
 

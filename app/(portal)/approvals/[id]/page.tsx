@@ -24,10 +24,11 @@ export default async function ApprovalDetailPage({
       : Promise.resolve({ data: null }),
   ]);
 
-  const isChatGroupHr = request.category === "chat_group" && user.role === "hr_officer";
+  const CPO_APPROVAL_CATEGORIES = ["chat_group", "hr_action", "user_management"];
+  const isCpoAuthorized = CPO_APPROVAL_CATEGORIES.includes(request.category) && user.role === "cpo";
   const canDecide =
     request.status === "pending" &&
-    (request.routed_to_user_id === user.id || user.role === "director" || isChatGroupHr);
+    (request.routed_to_user_id === user.id || user.role === "director" || isCpoAuthorized);
 
   return (
     <div className="max-w-2xl space-y-6">

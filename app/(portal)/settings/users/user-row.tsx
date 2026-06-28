@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { changeUserRole, setUserActive, resetUser2fa, resendOnboardingLink, deleteStaffAccount } from "./actions";
+import {
+  changeUserRole,
+  setUserActive,
+  resetUser2fa,
+  resendOnboardingLink,
+  resetUserPassword,
+  deleteStaffAccount,
+} from "./actions";
 import { ROLE_LABELS, type Role, type User } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +45,9 @@ export function UserRow({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [resetPasswordError, setResetPasswordError] = useState<string | null>(null);
+  const [resetPasswordSent, setResetPasswordSent] = useState(false);
 
   async function handleResend() {
     setResending(true);
@@ -45,6 +55,15 @@ export function UserRow({
     const result = await resendOnboardingLink(user.id);
     setResending(false);
     if (result?.error) setResendError(result.error);
+  }
+
+  async function handleResetPassword() {
+    setResettingPassword(true);
+    setResetPasswordError(null);
+    const result = await resetUserPassword(user.id);
+    setResettingPassword(false);
+    if (result?.error) setResetPasswordError(result.error);
+    else setResetPasswordSent(true);
   }
 
   async function handleDelete() {
@@ -117,6 +136,14 @@ export function UserRow({
             <Button type="button" variant="outline" size="sm" onClick={() => resetUser2fa(user.id)}>
               Reset 2FA
             </Button>
+          )}
+          {!isSelf && (
+            <div className="space-y-1">
+              <Button type="button" variant="outline" size="sm" disabled={resettingPassword} onClick={handleResetPassword}>
+                {resettingPassword ? "Sending…" : resetPasswordSent ? "Link sent" : "Reset password"}
+              </Button>
+              {resetPasswordError && <p className="text-xs text-danger">{resetPasswordError}</p>}
+            </div>
           )}
           {canDelete && !isSelf && (
             <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

@@ -9,7 +9,7 @@ import { logAudit } from "@/lib/audit";
 export type FormState = { error?: string } | undefined;
 
 function canManageHr(role: string) {
-  return role === "director" || role === "hr_officer";
+  return role === "director" || role === "cpo";
 }
 
 function emptyToNull(value: FormDataEntryValue | null) {

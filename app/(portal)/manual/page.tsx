@@ -27,7 +27,7 @@ const ROLE_COLUMNS = [
   "Veltron Lead",
   "Partnerships Officer",
   "Finance Officer",
-  "HR Officer",
+  "CPO",
   "Compliance Officer",
   "Secretary",
   "Staff",
@@ -140,9 +140,12 @@ export default async function ManualPage() {
             access on Projects; read-only on Portfolio, Decisions, and Compliance. No access to Intake or HR.
           </p>
           <p>
-            <strong>HR Officer</strong> — Full control of HR: staff profiles, onboarding checklists, leave
+            <strong>CPO</strong> — Full control of HR: staff profiles, onboarding checklists, leave
             requests. Read-only visibility into what Veltron Leads are doing. No access to Portfolio, Intake,
-            Decisions, Finance, or Compliance.
+            Decisions, Finance, or Compliance. Also holds standing approval authority (not just requests
+            routed to them) over Approvals in the <code>chat_group</code>, <code>hr_action</code>, and{" "}
+            <code>user_management</code> categories — see &quot;Approval authority by category&quot; below
+            for what&apos;s still Director-only.
           </p>
           <p>
             <strong>Compliance Officer</strong> — Full control of Compliance and the only non-Director role
@@ -190,13 +193,25 @@ export default async function ManualPage() {
             </tbody>
           </table>
         </div>
+
+        <h3 className="font-heading text-base font-semibold">Approval authority by category</h3>
+        <p className="text-sm leading-6 text-text-muted">
+          Approval Requests carry a <code>category</code> (e.g. <code>engagement_decision</code>,{" "}
+          <code>finance_budget</code>, <code>chat_group</code>). By default every category routes to the
+          Director (or whoever is serving as Acting CEO). The only standing exception: the <strong>CPO</strong>{" "}
+          can decide pending requests in three HR-domain categories — <code>chat_group</code>,{" "}
+          <code>hr_action</code>, <code>user_management</code> — even when not personally routed the
+          request. Everything else (<code>engagement_decision</code>, <code>finance_budget</code>,{" "}
+          <code>finance_expense</code>, <code>announcement</code>, and the rest) stays Director-only or
+          individually delegated per Settings → Approval Policies, regardless of any HR overlap.
+        </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="font-heading text-xl font-semibold">3. Reporting structure</h2>
         <p className="text-sm leading-6 text-text-muted">
           Reporting lines aren&apos;t hard-coded by role — they&apos;re set per person on each staff
-          member&apos;s profile (<strong>HR → Staff → [person] → Profile</strong>), managed by an HR Officer
+          member&apos;s profile (<strong>HR → Staff → [person] → Profile</strong>), managed by a CPO
           or Director. This is informational (used for org-chart-style context); it does not itself grant any
           system access. Access is entirely determined by the role + permission matrix above.
         </p>
@@ -207,11 +222,12 @@ export default async function ManualPage() {
         <div className="space-y-2">
           <h3 className="font-heading text-base font-semibold">4.1 New staff member</h3>
           <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-text-muted">
-            <li>A Director creates the account at Settings → Users → Add Staff (name, email, role, temporary password). The account is immediately usable.</li>
-            <li>The Director shares the temporary password directly (not sent automatically).</li>
+            <li>A Director creates the account at Settings → Users → Add Staff (name, role, and a contact email to send the link to). No password is set here — a real company mailbox is provisioned automatically.</li>
+            <li>The system emails an onboarding link to the contact email. The new hire fills out a one-time form (phone, emergency contact, bank/payroll, ID upload) and chooses their own password as the last step — no password ever travels by email.</li>
+            <li>Submitting the form is what actually unlocks the account — it cannot log in at all before this, even with the placeholder password. The same password also unlocks their real mailbox, auto-connected into the portal&apos;s Email tab. Director and CPO are notified.</li>
             <li>The new hire logs in and is immediately forced into 2FA setup before reaching anything else.</li>
-            <li>An HR Officer fills in their HR profile: employment type, start date, reporting line, etc.</li>
-            <li>The HR Officer adds onboarding tasks, tracked on HR → Onboarding Tracker.</li>
+            <li>A CPO fills in their HR profile: employment type, start date, reporting line, etc.</li>
+            <li>The CPO adds onboarding tasks, tracked alongside account-setup status on HR → Onboarding Tracker (which also has a &quot;Resend link&quot; action).</li>
           </ol>
         </div>
         <div className="space-y-2">

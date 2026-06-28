@@ -15,7 +15,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 export default async function GoalsPage() {
   const user = await getCurrentStaffUser();
-  const canManage = user.role === "director" || user.role === "hr_officer";
+  const canManage = user.role === "director" || user.role === "cpo";
   const supabase = await createClient();
 
   let query = supabase.from("employee_goals").select("*").order("created_at", { ascending: false });

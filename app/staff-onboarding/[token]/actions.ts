@@ -119,7 +119,7 @@ export async function submitStaffOnboarding(
   await admin.from("staff_onboarding_links").update({ status: "submitted", submitted_at: new Date().toISOString() }).eq("id", lookup.link.id);
 
   const { data: staff } = await admin.from("users").select("full_name").eq("id", userId).maybeSingle();
-  const { data: approvers } = await admin.from("users").select("id").in("role", ["director", "hr_officer"]);
+  const { data: approvers } = await admin.from("users").select("id").in("role", ["director", "cpo"]);
   await notifyMany(
     (approvers ?? []).map((a) => a.id),
     {

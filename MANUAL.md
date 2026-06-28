@@ -49,9 +49,12 @@ converts into a tracked engagement.
 approvals); edit access on Projects; read-only on Portfolio, Decisions, and
 Compliance. No access to Intake, HR, or the deal pipeline.
 
-**HR Officer** — Full control of the HR module: staff profiles, onboarding
+**CPO** — Full control of the HR module: staff profiles, onboarding
 checklists, leave requests. Read-only visibility into what Veltron Leads are doing.
-No access to Portfolio, Intake, Decisions, Finance, or Compliance.
+No access to Portfolio, Intake, Decisions, Finance, or Compliance. Also holds
+standing approval authority (not just requests routed to them) over Approvals
+in the `chat_group`, `hr_action`, and `user_management` categories — see
+"Approval authority by category" below for what's still Director-only.
 
 **Compliance Officer** — Full control of Compliance (contracts, conflict-of-interest
 register) and the only non-Director role with access to the Audit Log. Read-only on
@@ -71,7 +74,7 @@ Finance, or Compliance.
 
 ### Full permission matrix
 
-| Module | Director | Veltron Lead | Partnerships Officer | Finance Officer | HR Officer | Compliance Officer | Secretary | Staff |
+| Module | Director | Veltron Lead | Partnerships Officer | Finance Officer | CPO | Compliance Officer | Secretary | Staff |
 |---|---|---|---|---|---|---|---|---|
 | Dashboard | full | own | own | own | own | own | own | own |
 | Portfolio | full | own | edit | read | none | read | read | none |
@@ -91,10 +94,23 @@ Finance, or Compliance.
 | Admin (Settings → Users, Integrations, Backups) | full | none | none | none | none | none | none | none |
 | Audit Log | full | none | none | none | none | full | none | none |
 
+### Approval authority by category
+
+Approval Requests carry a `category` (e.g. `engagement_decision`,
+`finance_budget`, `chat_group`). By default, every category routes to the
+Director (or whoever's serving as Acting CEO). The only standing exception:
+the **CPO** can decide pending requests in three HR-domain categories —
+`chat_group`, `hr_action`, `user_management` — even when not personally
+routed the request. Everything else (`engagement_decision`, `finance_budget`,
+`finance_expense`, `announcement`, `external_communication`, `partner_form`,
+`document_sharing`, `compliance_item`, and the rest) stays Director-only or
+individually delegated per **Settings → Approval Policies** — the CPO's
+authority does not extend to these regardless of any HR overlap.
+
 ## 3. Reporting structure
 
 Reporting lines aren't hard-coded by role — they're set per person. Every staff
-member has a `staff_profiles` row with a `reporting_to` field (an HR Officer or
+member has a `staff_profiles` row with a `reporting_to` field (a CPO or
 Director sets this from **HR → Staff → [person] → Profile**). In practice, today
 that looks like:
 
@@ -112,23 +128,39 @@ reports to.
 
 ### 4.1 New staff member
 
-1. A **Director** goes to **Settings → Users → Add Staff** and creates the account:
-   full name, email, role, and a temporary password (minimum 8 characters). This
-   creates both the Supabase Auth login and the `users` row in one step — the
-   account is immediately usable, there is no separate email-invite step.
-2. The Director shares the temporary password with the new hire directly (Slack,
-   call, etc. — not sent automatically by the system).
-3. The new hire logs in at `/login` with that password and is immediately forced
-   into 2FA setup (`/2fa-setup`) before reaching anything else — this is mandatory
-   for every account.
-4. An **HR Officer** fills in their **HR → Staff → [person] → Profile**:
-   employment type, start date, reporting line, emergency contact, etc.
-5. The HR Officer adds onboarding tasks from that same profile page, each tagged
+1. A **Director** goes to **Settings → Users → Add Staff** and enters the new
+   hire's name, role, and a contact email to send the onboarding link to (their
+   own personal email, since their company account doesn't exist yet from their
+   point of view). No password is set here — the system creates the account with
+   a throwaway placeholder nobody ever sees, and a real `@veltronpartners.com`
+   mailbox is provisioned for them on the mail server at the same time.
+2. The system emails an onboarding link to the contact email automatically. The
+   new hire clicks it and fills out a one-time form: phone, emergency contact,
+   bank/payroll details, an ID document upload, and — as the very last step —
+   their own password. No password ever travels by email; they're the only one
+   who ever sees it.
+3. Submitting the form sets `staff_profiles.onboarding_complete = true`, which is
+   what actually unlocks the account — **before this, the account cannot log in
+   at all**, even if someone knew the placeholder password. The same password
+   they chose also unlocks their real mailbox, and it's auto-connected into the
+   portal's own Email tab. The Director and CPO are notified the moment this
+   completes.
+4. The new hire logs in at `/login` and is immediately forced into 2FA setup
+   (`/2fa-setup`) before reaching anything else — this is mandatory for every
+   account.
+5. A **CPO** fills in their **HR → Staff → [person] → Profile**:
+   employment type, start date, reporting line, performance notes, etc.
+   (personal/banking/emergency-contact fields are already filled in from step 2).
+6. The CPO adds onboarding tasks from that same profile page, each tagged
    `admin`, `system_access`, `training`, or `introductions`, with a due date and an
-   owner. Progress shows up company-wide on **HR → Onboarding Tracker**.
-6. There's currently no self-serve "set your own password" invite link — every
-   account today goes through the Director setting a temporary password directly
-   at creation time.
+   owner. Progress, plus whether the account-setup form itself has been
+   completed, shows up company-wide on **HR → Onboarding Tracker** — which also
+   has a "Resend link" action if the original email is lost or the link expires
+   (links are valid for 7 days).
+7. If someone needs their password reset later (lost access, suspected
+   compromise), a Director uses the "Reset password" button on **Settings →
+   Users** — this sends the same kind of self-service link, never a password
+   directly.
 
 ### 4.2 New partner contact
 

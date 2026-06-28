@@ -10,6 +10,7 @@ import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
 import { isDirector } from "@/lib/permissions";
 import { sendOnboardingLink, getLatestContactEmail } from "@/lib/staff-onboarding";
+import { sendPasswordResetLink } from "@/lib/password-reset";
 import { generateStaffEmail } from "@/lib/staff-email";
 import { createMailbox } from "@/lib/cpanel";
 import { deleteStaffAccount as deleteStaffAccountFully } from "@/lib/staff-deletion";
@@ -22,7 +23,7 @@ const ROLES: Role[] = [
   "veltron_lead",
   "partnerships_officer",
   "finance_officer",
-  "hr_officer",
+  "cpo",
   "compliance_officer",
   "secretary",
   "staff",
@@ -121,7 +122,7 @@ export async function createStaffAccount(
 
 export async function resendOnboardingLink(userId: string) {
   const user = await getCurrentStaffUser();
-  if (!isDirector(user.role) && user.role !== "hr_officer") return { error: "Not authorized." };
+  if (!isDirector(user.role) && user.role !== "cpo") return { error: "Not authorized." };
 
   const admin = createAdminClient();
   const { data: staff } = await admin.from("users").select("id, email, full_name").eq("id", userId).maybeSingle();
@@ -142,6 +143,25 @@ export async function resendOnboardingLink(userId: string) {
 
   revalidatePath("/settings/users");
   revalidatePath("/hr/onboarding");
+  return result.ok ? undefined : { error: result.error };
+}
+
+export async function resetUserPassword(userId: string) {
+  const user = await getCurrentStaffUser();
+  if (!isDirector(user.role)) return { error: "Only a Director can reset passwords." };
+
+  const admin = createAdminClient();
+  const { data: staff } = await admin.from("users").select("id, email, full_name").eq("id", userId).maybeSingle();
+  if (!staff) return { error: "Staff member not found." };
+
+  const result = await sendPasswordResetLink({
+    userId: staff.id,
+    userEmail: staff.email,
+    userName: staff.full_name,
+    createdBy: user.id,
+    origin: await requestOrigin(),
+  });
+
   return result.ok ? undefined : { error: result.error };
 }
 

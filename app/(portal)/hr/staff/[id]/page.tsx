@@ -31,7 +31,7 @@ export default async function StaffProfilePage({
     supabase.from("users").select("id, full_name").neq("id", id).order("full_name"),
   ]);
 
-  const canManage = currentUser.role === "director" || currentUser.role === "hr_officer";
+  const canManage = currentUser.role === "director" || currentUser.role === "cpo";
 
   return (
     <div className="max-w-2xl space-y-6">

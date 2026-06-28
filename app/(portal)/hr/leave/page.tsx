@@ -21,7 +21,7 @@ export default async function LeavePage({
   searchParams: Promise<{ page?: string }>;
 }) {
   const user = await getCurrentStaffUser();
-  const canManage = user.role === "director" || user.role === "hr_officer";
+  const canManage = user.role === "director" || user.role === "cpo";
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam) || 1);
   const supabase = await createClient();

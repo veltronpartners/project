@@ -16,7 +16,7 @@ function emptyToNull(value: FormDataEntryValue | null) {
 }
 
 function canManageHr(role: string) {
-  return role === "director" || role === "hr_officer";
+  return role === "director" || role === "cpo";
 }
 
 const profileSchema = z.object({
@@ -146,7 +146,7 @@ export async function submitLeaveRequest(
   });
   if (error) return { error: error.message };
 
-  const { data: hrStaff } = await supabase.from("users").select("id").eq("role", "hr_officer");
+  const { data: hrStaff } = await supabase.from("users").select("id").eq("role", "cpo");
   const { data: directors } = await supabase.from("users").select("id").eq("role", "director");
   await Promise.all(
     [...(hrStaff ?? []), ...(directors ?? [])].map((staff) =>
