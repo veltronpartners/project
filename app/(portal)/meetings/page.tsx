@@ -45,7 +45,7 @@ export default async function MeetingsListPage({
         <h1 className="font-heading text-2xl font-semibold">Meetings</h1>
         {canEdit(user.role, "calendar") && (
           <Button asChild>
-            <Link href="/meetings/new">Schedule Meeting</Link>
+            <Link href="/calendar">Schedule Meeting</Link>
           </Button>
         )}
       </div>

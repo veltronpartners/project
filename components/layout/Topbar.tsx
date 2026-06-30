@@ -1,4 +1,4 @@
-import type { Notification, User } from "@/types";
+import type { User } from "@/types";
 import { ROLE_LABELS } from "@/types";
 import { SignOutButton } from "@/components/shared/SignOutButton";
 import { NotificationBell } from "@/components/shared/NotificationBell";
@@ -27,19 +27,11 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-export function Topbar({
-  user,
-  notifications,
-  navBadges = {},
-}: {
-  user: User;
-  notifications: Notification[];
-  navBadges?: Record<string, number>;
-}) {
+export function Topbar({ user }: { user: User }) {
   return (
     <header className="flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6">
       <div className="flex items-center gap-2">
-        <MobileNav role={user.role} badges={navBadges} />
+        <MobileNav role={user.role} />
         <BackButton />
         <div className="text-sm text-text-muted">
           {ROLE_LABELS[user.role]} <span className="hidden text-text-muted/70 sm:inline">· @{user.username}</span>
@@ -47,7 +39,7 @@ export function Topbar({
       </div>
       <div className="flex items-center gap-2">
         <DarkModeToggle />
-        <NotificationBell notifications={notifications} />
+        <NotificationBell />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="flex items-center gap-2 rounded-full outline-none">

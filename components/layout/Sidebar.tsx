@@ -32,6 +32,8 @@ import {
 import type { Role } from "@/types";
 import { hasAccess, type Module } from "@/lib/permissions";
 import { VeltronMark } from "@/components/shared/VeltronLogo";
+import { useNotifications } from "@/components/shared/NotificationsProvider";
+import { useEmailUnread } from "@/components/email/EmailUnreadProvider";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -74,9 +76,12 @@ const NAV_ITEMS: { label: string; href: string; icon: typeof LayoutDashboard; mo
 
 const STORAGE_KEY = "veltron-sidebar-collapsed";
 
-export function Sidebar({ role, badges = {} }: { role: Role; badges?: Record<string, number> }) {
+export function Sidebar({ role }: { role: Role }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const { navBadges } = useNotifications();
+  const { total: emailUnread } = useEmailUnread();
+  const badges = emailUnread > 0 ? { ...navBadges, "/email": emailUnread } : navBadges;
 
   useEffect(() => {
     setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
@@ -109,23 +114,54 @@ export function Sidebar({ role, badges = {} }: { role: Role; badges?: Record<str
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
         {items.map(({ label, href, icon: Icon }) => {
           const badgeCount = badges[href] ?? 0;
+          const isChat = href === "/chat";
           return collapsed ? (
             <Tooltip key={href} delayDuration={200}>
               <TooltipTrigger asChild>
-                <Link
-                  href={href}
-                  className="relative flex items-center justify-center rounded-md px-3 py-2 text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                >
-                  <Icon className="h-4 w-4" />
-                  {badgeCount > 0 && (
-                    <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
-                      {badgeCount > 9 ? "9+" : badgeCount}
-                    </span>
-                  )}
-                </Link>
+                {isChat ? (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent("veltron:open-chat"))}
+                    className="relative flex w-full items-center justify-center rounded-md px-3 py-2 text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  >
+                    <Icon className="h-4 w-4" />
+                    {badgeCount > 0 && (
+                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
+                        {badgeCount > 9 ? "9+" : badgeCount}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <Link
+                    href={href}
+                    className="relative flex items-center justify-center rounded-md px-3 py-2 text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  >
+                    <Icon className="h-4 w-4" />
+                    {badgeCount > 0 && (
+                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
+                        {badgeCount > 9 ? "9+" : badgeCount}
+                      </span>
+                    )}
+                  </Link>
+                )}
               </TooltipTrigger>
               <TooltipContent side="right">{label}{badgeCount > 0 ? ` (${badgeCount})` : ""}</TooltipContent>
             </Tooltip>
+          ) : isChat ? (
+            <button
+              key={href}
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("veltron:open-chat"))}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="flex-1">{label}</span>
+              {badgeCount > 0 && (
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                  {badgeCount > 99 ? "99+" : badgeCount}
+                </span>
+              )}
+            </button>
           ) : (
             <Link
               key={href}
@@ -159,8 +195,11 @@ export function Sidebar({ role, badges = {} }: { role: Role; badges?: Record<str
   );
 }
 
-export function MobileNav({ role, badges = {} }: { role: Role; badges?: Record<string, number> }) {
+export function MobileNav({ role }: { role: Role }) {
   const [open, setOpen] = useState(false);
+  const { navBadges } = useNotifications();
+  const { total: emailUnread } = useEmailUnread();
+  const badges = emailUnread > 0 ? { ...navBadges, "/email": emailUnread } : navBadges;
   const items = NAV_ITEMS.filter((item) => hasAccess(role, item.module));
 
   return (
@@ -180,6 +219,27 @@ export function MobileNav({ role, badges = {} }: { role: Role; badges?: Record<s
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
           {items.map(({ label, href, icon: Icon }) => {
             const badgeCount = badges[href] ?? 0;
+            if (href === "/chat") {
+              return (
+                <button
+                  key={href}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    window.dispatchEvent(new CustomEvent("veltron:open-chat"));
+                  }}
+                  className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="flex-1">{label}</span>
+                  {badgeCount > 0 && (
+                    <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                      {badgeCount > 99 ? "99+" : badgeCount}
+                    </span>
+                  )}
+                </button>
+              );
+            }
             return (
               <Link
                 key={href}

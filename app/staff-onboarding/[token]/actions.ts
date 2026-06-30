@@ -24,6 +24,7 @@ export async function submitStaffOnboarding(
   if (password !== confirmPassword) return { error: "Passwords don't match." };
 
   const phone = (formData.get("phone") ?? "").toString().trim();
+  const username = (formData.get("username") ?? "").toString().trim().toLowerCase();
   const emergencyContactName = (formData.get("emergency_contact_name") ?? "").toString().trim();
   const emergencyContactPhone = (formData.get("emergency_contact_phone") ?? "").toString().trim();
   const locationCountry = (formData.get("location_country") ?? "").toString().trim();
@@ -37,9 +38,33 @@ export async function submitStaffOnboarding(
   if (!phone || !emergencyContactName || !emergencyContactPhone) {
     return { error: "Phone and emergency contact details are required." };
   }
+  if (!username || !/^[a-zA-Z0-9._-]+$/.test(username)) {
+    return { error: "Username is required and may only contain letters, numbers, dots, hyphens, and underscores." };
+  }
 
+  // Check username uniqueness
   const admin = createAdminClient();
+  const { data: existing } = await admin.from("users").select("id").eq("username", username).maybeSingle();
+  if (existing) return { error: "That username is already taken — please choose another." };
+
   const userId = lookup.link.user_id;
+
+  // Avatar upload (required)
+  const avatarFile = formData.get("avatar");
+  let avatarUrl: string | null = null;
+  if (avatarFile instanceof File && avatarFile.size > 0) {
+    if (avatarFile.size > 10 * 1024 * 1024) return { error: "Profile photo must be 10 MB or smaller." };
+    const ext = avatarFile.name.split(".").pop() ?? "jpg";
+    const avatarPath = `${userId}/avatar-${Date.now()}.${ext}`;
+    const { data: avatarData, error: avatarErr } = await admin.storage
+      .from("profiles")
+      .upload(avatarPath, avatarFile, { contentType: avatarFile.type || "image/jpeg", upsert: true });
+    if (avatarErr) return { error: "Profile photo upload failed: " + avatarErr.message };
+    const { data: { publicUrl } } = admin.storage.from("profiles").getPublicUrl(avatarData.path);
+    avatarUrl = publicUrl;
+  } else {
+    return { error: "A profile photo is required." };
+  }
 
   const idDocument = formData.get("id_document");
   if (idDocument instanceof File && idDocument.size > 0) {
@@ -58,7 +83,10 @@ export async function submitStaffOnboarding(
     });
   }
 
-  const { error: userUpdateError } = await admin.from("users").update({ phone }).eq("id", userId);
+  const { error: userUpdateError } = await admin
+    .from("users")
+    .update({ phone, username, avatar_url: avatarUrl, profile_complete: true })
+    .eq("id", userId);
   if (userUpdateError) return { error: "Couldn't save your details: " + userUpdateError.message };
 
   const { error: profileError } = await admin

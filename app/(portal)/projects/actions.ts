@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
 import { canEdit } from "@/lib/permissions";
+import { createNotification } from "@/lib/notifications";
 
 export type FormState = { error?: string } | undefined;
 
@@ -221,11 +222,12 @@ export async function addProjectTask(projectId: string, _prevState: FormState, f
   const parsed = taskSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: "Title is required." };
 
+  const assigneeId = emptyToNull(formData.get("assignee_id"));
   const supabase = await createClient();
   const { error } = await supabase.from("project_tasks").insert({
     project_id: projectId,
     title: parsed.data.title,
-    assignee_id: emptyToNull(formData.get("assignee_id")),
+    assignee_id: assigneeId,
     priority: emptyToNull(formData.get("priority")) ?? "medium",
     due_date: emptyToNull(formData.get("due_date")),
   });
@@ -237,6 +239,15 @@ export async function addProjectTask(projectId: string, _prevState: FormState, f
     resourceType: "project_task",
     resourceName: parsed.data.title,
   });
+
+  if (assigneeId && assigneeId !== user.id) {
+    await createNotification({
+      userId: assigneeId,
+      type: "task_due",
+      title: `Task assigned: ${parsed.data.title}`,
+      link: `/projects/${projectId}`,
+    });
+  }
 
   revalidatePath(`/projects/${projectId}`);
   return undefined;

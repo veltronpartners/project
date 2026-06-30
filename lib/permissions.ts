@@ -243,3 +243,21 @@ export function meetsLevel(
 export function isDirector(role: Role): boolean {
   return role === "director";
 }
+
+/** True if the role can edit this specific record: unrestricted ("edit"/
+ *  "full") access always passes; "own"-scoped access only passes when the
+ *  caller is the record's owner. Narrower than canEdit() -- use this where
+ *  a module is "own"-scoped for some roles and an individual record's
+ *  ownership needs checking before the action runs (e.g. meetings), rather
+ *  than changing canEdit() itself, which 15+ other modules rely on. */
+export function isOwnRecord(
+  role: Role,
+  module: Module,
+  recordOwnerId: string | null,
+  userId: string,
+): boolean {
+  const level = getAccessLevel(role, module);
+  if (LEVEL_RANK[level] > LEVEL_RANK.own) return true;
+  if (level !== "own") return false;
+  return recordOwnerId === userId;
+}

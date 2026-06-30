@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/audit";
 import { isDirector } from "@/lib/permissions";
 import { encrypt } from "@/lib/encryption";
 import { SLACK_EVENTS } from "@/lib/slack/events";
+import { disconnectGoogleCalendar as disconnectGoogleCalendarConnection } from "@/lib/google-calendar";
 
 export type FormState = { error?: string; success?: string } | undefined;
 
@@ -142,5 +143,15 @@ export async function disconnectPathwave() {
   await supabase.from("integration_settings").update({ is_connected: false }).eq("integration", "pathwave");
 
   await logAudit({ actorId: user.id, action: "updated", resourceType: "integration_settings", resourceName: "pathwave", newValue: { disconnected: true } });
+  revalidatePath("/settings/integrations");
+}
+
+export async function disconnectGoogleCalendar() {
+  const user = await getCurrentStaffUser();
+  if (!isDirector(user.role)) return;
+
+  await disconnectGoogleCalendarConnection();
+
+  await logAudit({ actorId: user.id, action: "updated", resourceType: "integration_settings", resourceName: "google_calendar", newValue: { disconnected: true } });
   revalidatePath("/settings/integrations");
 }

@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
 import { listFolders, listMessages, searchMessages, fetchRawMessage, setMessageFlag } from "@/lib/mail/imap";
 import { Input } from "@/components/ui/input";
 import { parseMessage } from "@/lib/mail/parser";
 import { sanitizeEmailHtml } from "@/lib/mail/sanitize";
-import { getMailboxCredentials } from "./actions";
+import { getMailboxCredentials, getMyMailboxes } from "./actions";
 import { MailboxSwitcher } from "@/components/email/MailboxSwitcher";
 import { FolderList } from "@/components/email/FolderList";
 import { MessageList } from "@/components/email/MessageList";
@@ -29,26 +28,8 @@ export default async function EmailPage({
 }: {
   searchParams: Promise<{ mailbox?: string; folder?: string; uid?: string; q?: string }>;
 }) {
-  const user = await getCurrentStaffUser();
-  const supabase = await createClient();
-
-  const { data: ownMailboxes } = await supabase
-    .from("mailbox_connections")
-    .select("email_address")
-    .eq("user_id", user.id)
-    .eq("is_connected", true);
-
-  const { data: sharedAccess } = await supabase
-    .from("shared_mailbox_access")
-    .select("mailbox_email")
-    .eq("user_id", user.id);
-
-  const mailboxes = [
-    ...new Set([
-      ...(ownMailboxes ?? []).map((m) => m.email_address),
-      ...(sharedAccess ?? []).map((s) => s.mailbox_email),
-    ]),
-  ];
+  await getCurrentStaffUser();
+  const mailboxes = await getMyMailboxes();
 
   if (mailboxes.length === 0) {
     return (

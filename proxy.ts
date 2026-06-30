@@ -86,6 +86,14 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/2fa-verify", request.url));
   }
 
+  // Profile completion gate — redirect staff with incomplete profiles before they can do anything else.
+  if (pathname !== "/profile/complete") {
+    const { data: fullRow } = await supabase.from("users").select("profile_complete").eq("id", user.id).maybeSingle();
+    if (fullRow && fullRow.profile_complete === false) {
+      return NextResponse.redirect(new URL("/profile/complete", request.url));
+    }
+  }
+
   return response;
 }
 

@@ -145,7 +145,7 @@ export default async function PortfolioProfilePage({
         <TabsContent value="meetings" className="mt-4 space-y-4">
           <div className="flex justify-end">
             <Button asChild size="sm" variant="outline">
-              <Link href="/meetings/new">Schedule Meeting</Link>
+              <Link href="/calendar">Schedule Meeting</Link>
             </Button>
           </div>
           {!meetings || meetings.length === 0 ? (

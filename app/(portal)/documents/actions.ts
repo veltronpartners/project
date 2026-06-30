@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
+import { createNotification, notifyPortfolioLeadOrDirectors } from "@/lib/notifications";
 
 export type FormState = { error?: string } | undefined;
 
@@ -73,6 +74,36 @@ export async function uploadDocument(
     resourceId: data.id,
     resourceName: title,
   });
+
+  const portfolioId = emptyToNull(formData.get("portfolio_id"));
+  const projectId = emptyToNull(formData.get("project_id"));
+  if (portfolioId) {
+    const { data: portfolio } = await supabase
+      .from("portfolio_companies")
+      .select("veltron_lead_id")
+      .eq("id", portfolioId)
+      .maybeSingle();
+    await notifyPortfolioLeadOrDirectors(portfolio?.veltron_lead_id, {
+      type: "flagged_item",
+      title: `New document uploaded: ${title}`,
+      link: `/documents/${data.id}`,
+    });
+  }
+  if (projectId) {
+    const { data: project } = await supabase
+      .from("internal_projects")
+      .select("lead_id")
+      .eq("id", projectId)
+      .maybeSingle();
+    if (project?.lead_id && project.lead_id !== user.id) {
+      await createNotification({
+        userId: project.lead_id,
+        type: "flagged_item",
+        title: `New document uploaded: ${title}`,
+        link: `/documents/${data.id}`,
+      });
+    }
+  }
 
   revalidatePath("/documents");
   redirect(`/documents/${data.id}`);

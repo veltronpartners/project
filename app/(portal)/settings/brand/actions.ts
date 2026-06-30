@@ -3,10 +3,45 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { isDirector } from "@/lib/permissions";
 
 export type BrandFormState = { error?: string; success?: string } | undefined;
+
+export type BrandAssetKind = "logo" | "banner" | "pdf";
+
+const ASSET_RULES: Record<BrandAssetKind, { maxBytes: number; isValidType: (type: string) => boolean; errorLabel: string }> = {
+  logo: { maxBytes: 5 * 1024 * 1024, isValidType: (t) => t.startsWith("image/"), errorLabel: "an image" },
+  banner: { maxBytes: 5 * 1024 * 1024, isValidType: (t) => t.startsWith("image/"), errorLabel: "an image" },
+  pdf: { maxBytes: 25 * 1024 * 1024, isValidType: (t) => t === "application/pdf", errorLabel: "a PDF" },
+};
+
+/** Upload a brand asset (logo, footer banner, or company profile PDF) to the
+ *  public "email-assets" bucket — these are embedded in or linked from
+ *  outbound emails, so they need to be publicly fetchable URLs. */
+export async function uploadBrandAsset(formData: FormData): Promise<{ url: string } | { error: string }> {
+  const user = await getCurrentStaffUser();
+  if (!isDirector(user.role)) return { error: "Only directors can upload brand assets." };
+
+  const kind = (formData.get("kind") ?? "").toString() as BrandAssetKind;
+  const rule = ASSET_RULES[kind];
+  if (!rule) return { error: "Unknown asset type." };
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "No file provided." };
+  if (file.size > rule.maxBytes) return { error: `File must be ${Math.round(rule.maxBytes / (1024 * 1024))}MB or smaller.` };
+  if (!rule.isValidType(file.type)) return { error: `Please upload ${rule.errorLabel} file.` };
+
+  const admin = createAdminClient();
+  const ext = file.name.split(".").pop() ?? (kind === "pdf" ? "pdf" : "png");
+  const path = `brand/${kind}-${Date.now()}.${ext}`;
+  const { data, error } = await admin.storage.from("email-assets").upload(path, file, { contentType: file.type, upsert: false });
+  if (error || !data) return { error: "Upload failed: " + (error?.message ?? "") };
+
+  const { data: { publicUrl } } = admin.storage.from("email-assets").getPublicUrl(data.path);
+  return { url: publicUrl };
+}
 
 export async function saveBrandSettings(
   _prevState: BrandFormState,
@@ -37,6 +72,9 @@ export async function saveBrandSettings(
     footer_website: (formData.get("footer_website") ?? "").toString().trim() || null,
     footer_social_links,
     sms_signature: (formData.get("sms_signature") ?? "").toString().trim() || null,
+    footer_banner_url: (formData.get("footer_banner_url") ?? "").toString().trim() || null,
+    footer_pdf_url: (formData.get("footer_pdf_url") ?? "").toString().trim() || null,
+    footer_pdf_label: (formData.get("footer_pdf_label") ?? "Company Profile").toString().trim() || "Company Profile",
     updated_by: user.id,
   };
 

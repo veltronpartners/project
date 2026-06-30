@@ -181,3 +181,12 @@
     padding: 0 !important;
   }
 }
+
+/* Rich-text email editor (Tiptap) placeholder text */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--text-muted, #888);
+  pointer-events: none;
+}

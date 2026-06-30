@@ -38,8 +38,13 @@ const DIRECTOR_EMAIL = "micheal.onaolapo@veltronpartners.com";
 
 const mailboxes = [
   { email: "micheal.onaolapo@veltronpartners.com", password: process.argv[2], isShared: false },
-  { email: "contact@veltronpartners.com", password: process.argv[3], isShared: true },
+  { email: "connect@veltronpartners.com", password: process.argv[3], isShared: true },
   { email: "partnerships@veltronpartners.com", password: process.argv[4], isShared: true },
+  { email: "pitch@veltronpartners.com", password: process.argv[5], isShared: true },
+  { email: "investors@veltronpartners.com", password: process.argv[6], isShared: true },
+  { email: "people@veltronpartners.com", password: process.argv[7], isShared: true },
+  { email: "careers@veltronpartners.com", password: process.argv[8], isShared: true },
+  { email: "finance@veltronpartners.com", password: process.argv[9], isShared: true },
 ];
 
 const { data: director, error: directorError } = await supabase

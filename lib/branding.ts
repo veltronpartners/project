@@ -9,8 +9,12 @@ export type CompanyBranding = {
   footer_address: string | null;
   footer_phone: string | null;
   footer_website: string | null;
+  footer_email: string | null;
   footer_social_links: SocialLink[];
   sms_signature: string | null;
+  footer_banner_url: string | null;
+  footer_pdf_url: string | null;
+  footer_pdf_label: string;
 };
 
 const DEFAULTS: CompanyBranding = {
@@ -20,8 +24,12 @@ const DEFAULTS: CompanyBranding = {
   footer_address: null,
   footer_phone: null,
   footer_website: null,
+  footer_email: "connect@veltronpartners.com",
   footer_social_links: [],
   sms_signature: null,
+  footer_banner_url: null,
+  footer_pdf_url: null,
+  footer_pdf_label: "Company Profile",
 };
 
 export async function getCompanyBranding(): Promise<CompanyBranding> {
@@ -35,7 +43,11 @@ export async function getCompanyBranding(): Promise<CompanyBranding> {
     footer_address: data.footer_address ?? null,
     footer_phone: data.footer_phone ?? null,
     footer_website: data.footer_website ?? null,
+    footer_email: data.footer_email ?? DEFAULTS.footer_email,
     footer_social_links: Array.isArray(data.footer_social_links) ? (data.footer_social_links as SocialLink[]) : [],
     sms_signature: data.sms_signature ?? null,
+    footer_banner_url: data.footer_banner_url ?? null,
+    footer_pdf_url: data.footer_pdf_url ?? null,
+    footer_pdf_label: (data.footer_pdf_label as string) ?? DEFAULTS.footer_pdf_label,
   };
 }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/email/RichTextEditor";
 import {
   Dialog,
   DialogContent,
@@ -70,8 +71,12 @@ export function SendCampaignDialog({ contacts }: { contacts: Contact[] }) {
             </div>
           )}
           <div className="space-y-1">
-            <Label htmlFor="message">Message *</Label>
-            <Textarea id="message" name="message" rows={6} required />
+            <Label>Message *</Label>
+            {channel === "email" ? (
+              <RichTextEditor key="email" name="message" placeholder="Write your campaign message…" />
+            ) : (
+              <Textarea key="plain" id="message" name="message" rows={6} required />
+            )}
           </div>
           {state?.error && <p className="text-sm text-danger">{state.error}</p>}
           {state?.sent !== undefined && (

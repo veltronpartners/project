@@ -15,10 +15,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Notification } from "@/types";
+import { useNotifications } from "@/components/shared/NotificationsProvider";
 
-export function NotificationBell({ notifications }: { notifications: Notification[] }) {
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+export function NotificationBell() {
+  const { notifications, unreadCount, markNotificationReadLocal, markAllNotificationsReadLocal } = useNotifications();
 
   return (
     <DropdownMenu>
@@ -39,7 +39,10 @@ export function NotificationBell({ notifications }: { notifications: Notificatio
             <button
               type="button"
               className="text-xs font-normal text-veltron-gold hover:underline"
-              onClick={() => markAllNotificationsRead()}
+              onClick={() => {
+                markAllNotificationsReadLocal();
+                markAllNotificationsRead();
+              }}
             >
               Mark all read
             </button>
@@ -53,7 +56,11 @@ export function NotificationBell({ notifications }: { notifications: Notificatio
             <DropdownMenuItem key={n.id} asChild>
               <Link
                 href={n.link ?? "#"}
-                onClick={() => !n.is_read && markNotificationRead(n.id)}
+                onClick={() => {
+                  if (n.is_read) return;
+                  markNotificationReadLocal(n.id);
+                  markNotificationRead(n.id);
+                }}
                 className="flex flex-col items-start gap-0.5 whitespace-normal"
               >
                 <span className={n.is_read ? "text-text-muted" : "font-medium"}>{n.title}</span>

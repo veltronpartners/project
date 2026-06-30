@@ -1,12 +1,15 @@
 import { notFound } from "next/navigation";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
-import { canEdit } from "@/lib/permissions";
+import { isOwnRecord } from "@/lib/permissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NotesForm } from "./notes-form";
+import { EditMeetingButton } from "./edit-button";
 import { cancelMeeting } from "../actions";
 import type { Meeting } from "@/types";
+
+const DELETE_ROLES = ["director", "secretary"];
 
 export default async function MeetingDetailPage({
   params,
@@ -22,11 +25,37 @@ export default async function MeetingDetailPage({
   const meeting = meetingRow as Meeting;
 
   const attendeeIds = meeting.attendees ?? [];
-  const { data: attendees } = attendeeIds.length
-    ? await supabase.from("users").select("id, full_name").in("id", attendeeIds)
-    : { data: [] as { id: string; full_name: string }[] };
+  const [
+    { data: attendees },
+    { data: contactAttendeeRows },
+    { data: users },
+    { data: contacts },
+    { data: portfolios },
+  ] = await Promise.all([
+    attendeeIds.length
+      ? supabase.from("users").select("id, full_name").in("id", attendeeIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+    supabase.from("meeting_contact_attendees").select("contact_id, contacts(full_name)").eq("meeting_id", id),
+    supabase
+      .from("users")
+      .select("id, full_name, email")
+      .eq("is_active", true)
+      .neq("email", "system@veltronpartners.com")
+      .order("full_name"),
+    supabase
+      .from("contacts")
+      .select("id, full_name, organisation, contact_type")
+      .eq("status", "active")
+      .order("full_name"),
+    supabase.from("portfolio_companies").select("id, name").order("name"),
+  ]);
 
-  const editable = canEdit(user.role, "calendar");
+  const editable = isOwnRecord(user.role, "calendar", meeting.organiser_id, user.id);
+  const canDelete = DELETE_ROLES.includes(user.role) || meeting.organiser_id === user.id;
+  const contactAttendeeNames = (contactAttendeeRows ?? [])
+    .map((row) => (row.contacts as unknown as { full_name: string } | null)?.full_name)
+    .filter(Boolean);
+  const contactAttendeeIds = (contactAttendeeRows ?? []).map((row) => row.contact_id);
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -37,9 +66,20 @@ export default async function MeetingDetailPage({
             {new Date(meeting.date).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })}
           </p>
         </div>
-        <Badge variant="outline" className="capitalize">
-          {meeting.status}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="capitalize">
+            {meeting.status}
+          </Badge>
+          {editable && (
+            <EditMeetingButton
+              meeting={{ ...meeting, contact_attendees: contactAttendeeIds }}
+              users={users ?? []}
+              contacts={contacts ?? []}
+              portfolios={portfolios ?? []}
+              canDelete={canDelete}
+            />
+          )}
+        </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-4 rounded-md border border-border p-4 text-sm">
@@ -53,7 +93,7 @@ export default async function MeetingDetailPage({
         </div>
         <div className="col-span-2">
           <dt className="text-text-muted">Attendees</dt>
-          <dd>{(attendees ?? []).map((a) => a.full_name).join(", ") || "—"}</dd>
+          <dd>{[...(attendees ?? []).map((a) => a.full_name), ...contactAttendeeNames].join(", ") || "—"}</dd>
         </div>
       </dl>
 

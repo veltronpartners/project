@@ -10,6 +10,7 @@ export const NOTIFICATION_CATEGORIES: { key: NotificationCategory; label: string
   { key: "leave_request", label: "Leave request submitted" },
   { key: "flagged_item", label: "Flagged item (form submitted, document uploaded, message received)" },
   { key: "approval_pending", label: "Approval request pending CEO" },
+  { key: "meeting_reminder", label: "Meeting reminders and updates" },
 ];
 
 export type ChannelPrefs = { in_app: boolean; email: boolean };
@@ -17,10 +18,18 @@ export type CategoryPrefs = Record<NotificationCategory, ChannelPrefs>;
 
 export const DEFAULT_CHANNEL_PREFS: ChannelPrefs = { in_app: true, email: false };
 
+/** Per-category defaults that differ from DEFAULT_CHANNEL_PREFS, applied
+ *  before the user's own saved preference. Meetings default to email-on
+ *  since missing a reminder has real-world consequences (a missed meeting)
+ *  in a way most other notification types don't. */
+const DEFAULT_OVERRIDES: Partial<Record<NotificationCategory, ChannelPrefs>> = {
+  meeting_reminder: { in_app: true, email: true },
+};
+
 export function withDefaults(stored: Partial<CategoryPrefs> | null | undefined): CategoryPrefs {
   const result = {} as CategoryPrefs;
   for (const { key } of NOTIFICATION_CATEGORIES) {
-    result[key] = { ...DEFAULT_CHANNEL_PREFS, ...(stored?.[key] ?? {}) };
+    result[key] = { ...DEFAULT_CHANNEL_PREFS, ...(DEFAULT_OVERRIDES[key] ?? {}), ...(stored?.[key] ?? {}) };
   }
   return result;
 }

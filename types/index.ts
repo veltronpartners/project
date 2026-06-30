@@ -185,8 +185,11 @@ export interface Meeting {
   next_meeting: string | null;
   notes: string | null;
   status: "scheduled" | "completed" | "cancelled";
+  chat_channel_id: string | null;
   created_at: string;
   updated_at: string;
+  /** Derived, not a real column -- populated via meeting_contact_attendees joins. */
+  contact_attendees?: string[];
 }
 
 export interface MailboxConnection {
@@ -774,7 +777,8 @@ export interface Notification {
     | "announcement"
     | "leave_request"
     | "flagged_item"
-    | "approval_pending";
+    | "approval_pending"
+    | "meeting_reminder";
   title: string;
   message: string | null;
   link: string | null;

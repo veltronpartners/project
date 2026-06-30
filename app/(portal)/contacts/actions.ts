@@ -161,8 +161,13 @@ export async function sendCampaign(
   const message = (formData.get("message") ?? "").toString().trim();
   const contactIds = formData.getAll("contact_ids").map(String);
 
+  const messageHasContent =
+    channel === "email"
+      ? message.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim().length > 0 || /<img\b/i.test(message)
+      : message.length > 0;
+
   if (!["sms", "email", "whatsapp"].includes(channel)) return { error: "Choose a channel." };
-  if (!message) return { error: "Message is required." };
+  if (!messageHasContent) return { error: "Message is required." };
   if (channel === "email" && !subject) return { error: "Subject is required for email." };
   if (contactIds.length === 0) return { error: "No contacts selected." };
 
@@ -170,8 +175,9 @@ export async function sendCampaign(
   const { data: contacts } = await supabase.from("contacts").select("id, email, phone").in("id", contactIds);
 
   // Load branding once and apply to all emails/SMS in this campaign
+  // `message` is rich-text HTML from the campaign editor when channel is email.
   const branding = await getCompanyBranding();
-  const brandedHtml = channel === "email" ? buildBrandedEmailHtml(branding, { body: message }) : null;
+  const brandedHtml = channel === "email" ? buildBrandedEmailHtml(branding, { body: message, isHtml: true }) : null;
 
   let sent = 0;
   let failed = 0;

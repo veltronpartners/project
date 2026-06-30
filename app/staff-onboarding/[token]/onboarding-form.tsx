@@ -27,24 +27,44 @@ export function OnboardingForm({ token, companyEmail }: { token: string; company
 
   return (
     <form action={formAction} className="space-y-8">
+
+      {/* ── Profile photo ──────────────────────────────────────────────────── */}
+      <div className="space-y-4 rounded-md border border-border p-4">
+        <div>
+          <h3 className="font-heading text-sm font-semibold">Profile photo *</h3>
+          <p className="mt-0.5 text-xs text-text-muted">This becomes your portal display picture. Square image, at least 200 × 200 px.</p>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="avatar">Upload photo *</Label>
+          <Input id="avatar" name="avatar" type="file" accept="image/*" required />
+        </div>
+      </div>
+
+      {/* ── About you ─────────────────────────────────────────────────────── */}
       <div className="space-y-4 rounded-md border border-border p-4">
         <h3 className="font-heading text-sm font-semibold">About you</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
+            <Label htmlFor="username">Username *</Label>
+            <Input id="username" name="username" required placeholder="e.g. michael.o" pattern="[a-zA-Z0-9._-]+" title="Letters, numbers, dots, hyphens, underscores only" />
+            <p className="text-xs text-text-muted">Lowercase letters, numbers, dots, hyphens only. No spaces.</p>
+          </div>
+          <div className="space-y-1">
             <Label htmlFor="phone">Phone *</Label>
-            <Input id="phone" name="phone" required />
+            <Input id="phone" name="phone" required placeholder="+234 800 000 0000" />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="location_country">Country</Label>
-            <Input id="location_country" name="location_country" />
+            <Label htmlFor="location_country">Country *</Label>
+            <Input id="location_country" name="location_country" required placeholder="Nigeria" />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="timezone">Timezone</Label>
-            <Input id="timezone" name="timezone" placeholder="e.g. Africa/Lagos" />
+            <Label htmlFor="timezone">Timezone *</Label>
+            <Input id="timezone" name="timezone" required placeholder="Africa/Lagos" />
           </div>
         </div>
       </div>
 
+      {/* ── Emergency contact ─────────────────────────────────────────────── */}
       <div className="space-y-4 rounded-md border border-border p-4">
         <h3 className="font-heading text-sm font-semibold">Emergency contact</h3>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -59,41 +79,45 @@ export function OnboardingForm({ token, companyEmail }: { token: string; company
         </div>
       </div>
 
+      {/* ── Bank & payroll ────────────────────────────────────────────────── */}
       <div className="space-y-4 rounded-md border border-border p-4">
-        <h3 className="font-heading text-sm font-semibold">Bank & payroll details</h3>
-        <p className="text-xs text-text-muted">Used to pay your salary. You can also fill this in later from your profile.</p>
+        <h3 className="font-heading text-sm font-semibold">Bank &amp; payroll details</h3>
+        <p className="text-xs text-text-muted">Used to pay your salary.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
-            <Label htmlFor="bank_name">Bank name</Label>
-            <Input id="bank_name" name="bank_name" />
+            <Label htmlFor="bank_name">Bank name *</Label>
+            <Input id="bank_name" name="bank_name" required />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="bank_account_name">Account name</Label>
-            <Input id="bank_account_name" name="bank_account_name" />
+            <Label htmlFor="bank_account_name">Account name *</Label>
+            <Input id="bank_account_name" name="bank_account_name" required />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="bank_account_number">Account number</Label>
-            <Input id="bank_account_number" name="bank_account_number" />
+            <Label htmlFor="bank_account_number">Account number *</Label>
+            <Input id="bank_account_number" name="bank_account_number" required />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="tax_id">Tax ID</Label>
-            <Input id="tax_id" name="tax_id" />
+            <Label htmlFor="tax_id">Tax ID *</Label>
+            <Input id="tax_id" name="tax_id" required />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="pension_id">Pension ID</Label>
-            <Input id="pension_id" name="pension_id" />
+            <Label htmlFor="pension_id">Pension ID *</Label>
+            <Input id="pension_id" name="pension_id" required />
           </div>
         </div>
       </div>
 
+      {/* ── Identification ────────────────────────────────────────────────── */}
       <div className="space-y-4 rounded-md border border-border p-4">
         <h3 className="font-heading text-sm font-semibold">Identification</h3>
         <div className="space-y-1">
-          <Label htmlFor="id_document">Upload a valid ID document</Label>
-          <Input id="id_document" name="id_document" type="file" />
+          <Label htmlFor="id_document">Upload a valid ID document *</Label>
+          <Input id="id_document" name="id_document" type="file" required />
+          <p className="text-xs text-text-muted">National ID, passport, or driver's licence. Max 25 MB.</p>
         </div>
       </div>
 
+      {/* ── Password ─────────────────────────────────────────────────────── */}
       <div className="space-y-4 rounded-md border border-border p-4">
         <h3 className="font-heading text-sm font-semibold">Set your password</h3>
         <p className="text-xs text-text-muted">This is the only place your password is ever set — nobody else will see it.</p>
