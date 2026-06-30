@@ -20,6 +20,8 @@ const generateSchema = z.object({
   recipient_name: z.string().optional(),
   recipient_email: z.string().email().optional().or(z.literal("")),
   expires_in_days: z.coerce.number().int().min(1).max(90),
+  fee_mandatory: z.literal("1").optional(),
+  company_size: z.enum(["small", "medium", "large"]).optional(),
 });
 
 export async function generateFormLink(formId: string, _prevState: FormState, formData: FormData): Promise<FormState> {
@@ -31,6 +33,8 @@ export async function generateFormLink(formId: string, _prevState: FormState, fo
 
   const token = generateLinkToken();
   const expiresAt = new Date(Date.now() + parsed.data.expires_in_days * 24 * 60 * 60 * 1000);
+  const feeMandatory = parsed.data.fee_mandatory === "1";
+  const companySize = feeMandatory ? (parsed.data.company_size ?? "medium") : null;
 
   const supabase = await createClient();
   const { data: inserted, error } = await supabase
@@ -42,6 +46,8 @@ export async function generateFormLink(formId: string, _prevState: FormState, fo
       recipient_email: parsed.data.recipient_email || null,
       created_by: user.id,
       expires_at: expiresAt.toISOString(),
+      fee_mandatory: feeMandatory,
+      company_size: companySize,
     })
     .select("id")
     .single();

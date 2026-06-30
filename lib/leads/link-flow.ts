@@ -3,14 +3,19 @@ import { randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { initializeTransaction, verifyTransaction } from "@/lib/payments/flutterwave";
 
-export const ONBOARDING_FEE_KOBO = 25_000_000; // ₦250,000
+/** Fallback used only if the fee config row is missing from the DB. */
+const FALLBACK_FEE_KOBO = 25_000_000; // ₦250,000
 
 export function generateLinkToken(): string {
   return randomBytes(24).toString("hex");
 }
 
 type LinkLookupResult =
-  | { usable: true; link: { id: string; form_id: string; status: string; expires_at: string }; form: { id: string; title: string; description: string | null; schema: unknown } }
+  | {
+      usable: true;
+      link: { id: string; form_id: string; status: string; expires_at: string; fee_mandatory: boolean; company_size: string | null };
+      form: { id: string; title: string; description: string | null; schema: unknown; form_type: string | null };
+    }
   | { usable: false; reason: "submitted" | "expired" | "revoked" | "not_found" };
 
 /** Looks up a public form link by token — bypasses RLS since the
@@ -35,7 +40,26 @@ export async function getFormLinkByToken(token: string): Promise<LinkLookupResul
   const { data: form } = await admin.from("forms").select("*").eq("id", link.form_id).maybeSingle();
   if (!form) return { usable: false, reason: "not_found" };
 
-  return { usable: true, link, form };
+  return {
+    usable: true,
+    link: {
+      ...link,
+      fee_mandatory: link.fee_mandatory ?? false,
+      company_size: link.company_size ?? null,
+    },
+    form,
+  };
+}
+
+/** Returns the fee in kobo for a given company size, or the medium-tier
+ * fallback if size is unspecified. Admin-client-safe (no session needed). */
+export async function getOnboardingFeeKobo(companySize: string | null): Promise<number> {
+  const admin = createAdminClient();
+  const { data } = await admin.from("onboarding_fee_config").select("*").maybeSingle();
+  if (!data) return FALLBACK_FEE_KOBO;
+  if (companySize === "small") return data.fee_small_kobo as number;
+  if (companySize === "large") return data.fee_large_kobo as number;
+  return data.fee_medium_kobo as number;
 }
 
 export async function uploadLeadFieldFile(
@@ -116,6 +140,16 @@ export async function initiateOnboardingPayment(params: {
   const found = await getFormLinkByToken(params.token);
   if (!found.usable) return { ok: false, error: "This link is no longer active." };
 
+  // Look up the fee amount from the config table based on the link's company_size
+  const { data: feeConfig } = await admin.from("onboarding_fee_config").select("*").maybeSingle();
+  const companySize = found.link.company_size;
+  const feeKobo =
+    companySize === "small"
+      ? (feeConfig?.fee_small_kobo ?? FALLBACK_FEE_KOBO)
+      : companySize === "large"
+        ? (feeConfig?.fee_large_kobo ?? FALLBACK_FEE_KOBO)
+        : (feeConfig?.fee_medium_kobo ?? FALLBACK_FEE_KOBO);
+
   const reference = `onboard_${found.link.id}_${randomBytes(8).toString("hex")}`;
 
   const { data: submission, error } = await admin
@@ -130,7 +164,7 @@ export async function initiateOnboardingPayment(params: {
       submitted_at: null,
       payment_status: "pending",
       payment_reference: reference,
-      amount_kobo: ONBOARDING_FEE_KOBO,
+      amount_kobo: feeKobo,
     })
     .select("id")
     .single();
@@ -139,7 +173,7 @@ export async function initiateOnboardingPayment(params: {
   const result = await initializeTransaction({
     email: params.respondentEmail,
     name: params.respondentName,
-    amountKobo: ONBOARDING_FEE_KOBO,
+    amountKobo: feeKobo,
     reference,
     callbackUrl: `${params.origin}/respond/${params.token}/payment-callback`,
     metadata: { submissionId: submission.id, tokenId: found.link.id },

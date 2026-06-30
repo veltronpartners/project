@@ -25,8 +25,13 @@ export default async function FormLinksPage({
   await getCurrentStaffUser();
   const supabase = await createClient();
 
-  const { data: form } = await supabase.from("forms").select("id, title").eq("id", id).maybeSingle();
+  const { data: form } = await supabase.from("forms").select("id, title, form_type").eq("id", id).maybeSingle();
   if (!form) notFound();
+
+  const isOnboarding = form.form_type === "onboarding";
+  const { data: feeConfig } = isOnboarding
+    ? await supabase.from("onboarding_fee_config").select("fee_small_kobo, fee_medium_kobo, fee_large_kobo").maybeSingle()
+    : { data: null };
 
   const { data: links } = await supabase
     .from("form_link_tokens")
@@ -45,7 +50,7 @@ export default async function FormLinksPage({
     <div className="space-y-6">
       <h1 className="font-heading text-2xl font-semibold">Shareable Links — {form.title}</h1>
 
-      <GenerateLinkForm formId={id} origin={origin} />
+      <GenerateLinkForm formId={id} origin={origin} isOnboarding={isOnboarding} feeConfig={feeConfig} />
 
       {rows.length === 0 ? (
         <EmptyState message="No links generated yet." />

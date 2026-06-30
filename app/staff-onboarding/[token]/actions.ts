@@ -142,5 +142,18 @@ export async function submitStaffOnboarding(
     new_value: { onboarding_complete: true, mailbox_connected: mailboxResult.ok },
   });
 
+  // Seed a standard checklist of onboarding tasks so CPO doesn't have to
+  // create them manually for every new hire.
+  const twoWeeksOut = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await admin.from("onboarding_tasks").insert([
+    { user_id: userId, task_name: "Complete staff profile and payroll details", category: "admin", due_date: twoWeeksOut },
+    { user_id: userId, task_name: "Set up two-factor authentication (2FA)", category: "system_access", due_date: twoWeeksOut },
+    { user_id: userId, task_name: "Confirm portal email access works", category: "system_access", due_date: twoWeeksOut },
+    { user_id: userId, task_name: "Read the System Manual (Settings → Manual)", category: "training", due_date: twoWeeksOut },
+    { user_id: userId, task_name: "Review Knowledge Base articles for your role", category: "training", due_date: twoWeeksOut },
+    { user_id: userId, task_name: "Introduction meeting with the Director", category: "introductions", due_date: twoWeeksOut },
+    { user_id: userId, task_name: "Meet the team — attend the next team standup", category: "introductions", due_date: twoWeeksOut },
+  ]);
+
   return { success: true };
 }

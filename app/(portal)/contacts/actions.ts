@@ -8,6 +8,8 @@ import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { logAudit } from "@/lib/audit";
 import { canEdit } from "@/lib/permissions";
 import { sendSms, sendEmail, sendWhatsapp } from "@/lib/pathwave";
+import { getCompanyBranding } from "@/lib/branding";
+import { buildBrandedEmailHtml, appendSmsSignature } from "@/lib/email/template";
 
 export type FormState = { error?: string } | undefined;
 
@@ -167,6 +169,10 @@ export async function sendCampaign(
   const supabase = await createClient();
   const { data: contacts } = await supabase.from("contacts").select("id, email, phone").in("id", contactIds);
 
+  // Load branding once and apply to all emails/SMS in this campaign
+  const branding = await getCompanyBranding();
+  const brandedHtml = channel === "email" ? buildBrandedEmailHtml(branding, { body: message }) : null;
+
   let sent = 0;
   let failed = 0;
   for (const contact of contacts ?? []) {
@@ -185,12 +191,17 @@ export async function sendCampaign(
       continue;
     }
 
+    const outboundMessage =
+      channel === "email"
+        ? message
+        : appendSmsSignature(message, branding.sms_signature);
+
     const result =
       channel === "email"
-        ? await sendEmail(destination, subject, message)
+        ? await sendEmail(destination, subject, brandedHtml ?? message)
         : channel === "whatsapp"
-          ? await sendWhatsapp(destination, message)
-          : await sendSms(destination, message);
+          ? await sendWhatsapp(destination, outboundMessage)
+          : await sendSms(destination, outboundMessage);
 
     if (result.ok) sent++;
     else failed++;

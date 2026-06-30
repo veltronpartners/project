@@ -7,6 +7,8 @@ import { decrypt } from "@/lib/encryption";
 import { logAudit } from "@/lib/audit";
 import { setMessageFlag, moveMessage as imapMoveMessage, listFolders, type MailAccountCredentials } from "@/lib/mail/imap";
 import { sendMail } from "@/lib/mail/smtp";
+import { getCompanyBranding } from "@/lib/branding";
+import { buildBrandedEmailHtml } from "@/lib/email/template";
 
 export type FormState = { error?: string } | undefined;
 
@@ -58,6 +60,8 @@ export async function sendEmail(_prevState: FormState, formData: FormData): Prom
   const creds = await getMailboxCredentials(from);
   if (!creds) return { error: "You don't have access to send from that mailbox." };
 
+  const useBrandedTemplate = formData.get("use_branded_template") === "1";
+
   const files = formData.getAll("attachments").filter((f): f is File => f instanceof File && f.size > 0);
   const attachments = await Promise.all(
     files.map(async (file) => ({
@@ -66,13 +70,21 @@ export async function sendEmail(_prevState: FormState, formData: FormData): Prom
     })),
   );
 
-  const signature = `<p>${user.full_name}<br/>Veltron Partners Limited<br/>${from}</p>`;
+  let htmlBody: string;
+  if (useBrandedTemplate) {
+    const branding = await getCompanyBranding();
+    htmlBody = buildBrandedEmailHtml(branding, { body });
+  } else {
+    const signature = `<p>${user.full_name}<br/>Veltron Partners Limited<br/>${from}</p>`;
+    htmlBody = `<div>${body.replace(/\n/g, "<br/>")}</div><hr/>${signature}`;
+  }
+
   const result = await sendMail(creds, {
     to,
     cc: cc || undefined,
     bcc: bcc || undefined,
     subject,
-    html: `<div>${body.replace(/\n/g, "<br/>")}</div><hr/>${signature}`,
+    html: htmlBody,
     fromName: user.full_name,
     attachments: attachments.length > 0 ? attachments : undefined,
   });

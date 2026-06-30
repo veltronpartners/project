@@ -9,9 +9,23 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { FieldInput, type FieldValue } from "@/components/forms/FieldInput";
 
-export function LeadFormFiller({ token, form }: { token: string; form: FormRecord }) {
-  const isOnboarding = form.form_type === "onboarding";
-  const action = (isOnboarding ? initiatePayment : submitLeadResponse).bind(null, token);
+function koboToNaira(kobo: number): string {
+  return "₦" + (kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+export function LeadFormFiller({
+  token,
+  form,
+  feeMandatory = false,
+  feeKobo = 0,
+}: {
+  token: string;
+  form: FormRecord;
+  feeMandatory?: boolean;
+  feeKobo?: number;
+}) {
+  const requiresPayment = feeMandatory;
+  const action = (requiresPayment ? initiatePayment : submitLeadResponse).bind(null, token);
   const [state, formAction, pending] = useActionState<SubmitState, FormData>(action, undefined);
   const [answers, setAnswers] = useState<FormAnswers>({});
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -51,11 +65,11 @@ export function LeadFormFiller({ token, form }: { token: string; form: FormRecor
     <form action={formAction} onSubmit={handleSubmit} className="space-y-8">
       <input type="hidden" name="answers" value={JSON.stringify(answers)} />
 
-      {isOnboarding && (
+      {requiresPayment && (
         <div className="rounded-md border border-veltron-gold/30 bg-veltron-gold-muted/40 p-4 text-sm">
-          This application requires a non-refundable ₦250,000 onboarding fee. After you fill out the form below,
-          you&apos;ll be taken to a secure payment page — your application is only submitted once payment is
-          confirmed.
+          This application requires a non-refundable {koboToNaira(feeKobo)} onboarding fee. After you fill out
+          the form below, you&apos;ll be taken to a secure payment page — your application is only submitted once
+          payment is confirmed.
         </div>
       )}
 
@@ -107,12 +121,8 @@ export function LeadFormFiller({ token, form }: { token: string; form: FormRecor
 
       <Button type="submit" size="lg" disabled={pending}>
         {pending
-          ? isOnboarding
-            ? "Starting payment…"
-            : "Submitting…"
-          : isOnboarding
-            ? "Continue to Payment (₦250,000)"
-            : "Submit"}
+          ? requiresPayment ? "Starting payment…" : "Submitting…"
+          : requiresPayment ? `Continue to Payment (${koboToNaira(feeKobo)})` : "Submit"}
       </Button>
     </form>
   );

@@ -85,6 +85,34 @@ export async function moveLeadToIntake(submissionId: string, formId: string): Pr
     })
     .eq("id", submissionId);
 
+  // Auto-create a Contact directory entry for this respondent if one doesn't
+  // already exist with the same email, so no manual "Add to Contacts" step
+  // is required after moving a lead to intake.
+  if (submission.respondent_email) {
+    const { data: existing } = await supabase
+      .from("contacts")
+      .select("id")
+      .eq("email", submission.respondent_email)
+      .maybeSingle();
+    if (!existing) {
+      await supabase.from("contacts").insert({
+        full_name: submission.respondent_name,
+        organisation: submission.respondent_company ?? null,
+        email: submission.respondent_email,
+        contact_type: "partner",
+        added_by: user.id,
+      });
+    }
+  } else {
+    // No email — still create with name + company so they appear in the directory
+    await supabase.from("contacts").insert({
+      full_name: submission.respondent_name,
+      organisation: submission.respondent_company ?? null,
+      contact_type: "partner",
+      added_by: user.id,
+    });
+  }
+
   await logAudit({
     actorId: user.id,
     action: "created",
@@ -95,5 +123,6 @@ export async function moveLeadToIntake(submissionId: string, formId: string): Pr
 
   revalidatePath(`/forms/${formId}/leads`);
   revalidatePath("/intake");
+  revalidatePath("/contacts");
   return {};
 }

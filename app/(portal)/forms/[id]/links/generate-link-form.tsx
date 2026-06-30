@@ -5,8 +5,25 @@ import { generateFormLink, sendFormLinkEmail, type FormState } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-export function GenerateLinkForm({ formId, origin }: { formId: string; origin: string }) {
+export function GenerateLinkForm({
+  formId,
+  origin,
+  isOnboarding = false,
+  feeConfig,
+}: {
+  formId: string;
+  origin: string;
+  isOnboarding?: boolean;
+  feeConfig?: { fee_small_kobo: number; fee_medium_kobo: number; fee_large_kobo: number } | null;
+}) {
   const action = generateFormLink.bind(null, formId);
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, undefined);
   const [copied, setCopied] = useState(false);
@@ -14,8 +31,14 @@ export function GenerateLinkForm({ formId, origin }: { formId: string; origin: s
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [feeMandatory, setFeeMandatory] = useState(false);
+  const [companySize, setCompanySize] = useState<string>("medium");
 
   const generatedUrl = state?.success ? `${origin}/respond/${state.success}` : null;
+
+  function feeLabel(kobo: number) {
+    return "₦" + (kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 0 });
+  }
 
   async function copyLink() {
     if (!generatedUrl) return;
@@ -62,6 +85,38 @@ export function GenerateLinkForm({ formId, origin }: { formId: string; origin: s
           <Input id="expires_in_days" name="expires_in_days" type="number" min={1} max={90} defaultValue={7} required />
         </div>
       </div>
+
+      {isOnboarding && (
+        <div className="space-y-3 rounded-md border border-border p-3">
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              name="fee_mandatory"
+              value="1"
+              checked={feeMandatory}
+              onChange={(e) => setFeeMandatory(e.target.checked)}
+              className="h-4 w-4 rounded border-input"
+            />
+            Require onboarding fee
+          </label>
+          {feeMandatory && feeConfig && (
+            <div className="space-y-1 pl-6">
+              <Label htmlFor="company_size">Company size</Label>
+              <Select name="company_size" value={companySize} onValueChange={setCompanySize}>
+                <SelectTrigger id="company_size" className="w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="small">Small — {feeLabel(feeConfig.fee_small_kobo)}</SelectItem>
+                  <SelectItem value="medium">Medium — {feeLabel(feeConfig.fee_medium_kobo)}</SelectItem>
+                  <SelectItem value="large">Large — {feeLabel(feeConfig.fee_large_kobo)}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+      )}
+
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <Button type="submit" disabled={pending}>
         {pending ? "Generating…" : "Generate link"}

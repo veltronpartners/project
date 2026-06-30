@@ -64,7 +64,7 @@ const MATRIX: Record<Module, Record<Role, AccessLevel>> = {
     finance_officer: "none",
     cpo: "none",
     compliance_officer: "read",
-    secretary: "read",
+    secretary: "edit",
     staff: "none",
   },
   forms: {
@@ -74,7 +74,7 @@ const MATRIX: Record<Module, Record<Role, AccessLevel>> = {
     finance_officer: "none",
     cpo: "none",
     compliance_officer: "read",
-    secretary: "read",
+    secretary: "full",
     staff: "own",
   },
   decisions: {
@@ -104,7 +104,7 @@ const MATRIX: Record<Module, Record<Role, AccessLevel>> = {
     finance_officer: "read",
     cpo: "read",
     compliance_officer: "read",
-    secretary: "read",
+    secretary: "full",
     staff: "read",
   },
   hr: {

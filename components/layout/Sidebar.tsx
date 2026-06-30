@@ -74,7 +74,7 @@ const NAV_ITEMS: { label: string; href: string; icon: typeof LayoutDashboard; mo
 
 const STORAGE_KEY = "veltron-sidebar-collapsed";
 
-export function Sidebar({ role }: { role: Role }) {
+export function Sidebar({ role, badges = {} }: { role: Role; badges?: Record<string, number> }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -107,18 +107,24 @@ export function Sidebar({ role }: { role: Role }) {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {items.map(({ label, href, icon: Icon }) =>
-          collapsed ? (
+        {items.map(({ label, href, icon: Icon }) => {
+          const badgeCount = badges[href] ?? 0;
+          return collapsed ? (
             <Tooltip key={href} delayDuration={200}>
               <TooltipTrigger asChild>
                 <Link
                   href={href}
-                  className="flex items-center justify-center rounded-md px-3 py-2 text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  className="relative flex items-center justify-center rounded-md px-3 py-2 text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
                   <Icon className="h-4 w-4" />
+                  {badgeCount > 0 && (
+                    <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
+                      {badgeCount > 9 ? "9+" : badgeCount}
+                    </span>
+                  )}
                 </Link>
               </TooltipTrigger>
-              <TooltipContent side="right">{label}</TooltipContent>
+              <TooltipContent side="right">{label}{badgeCount > 0 ? ` (${badgeCount})` : ""}</TooltipContent>
             </Tooltip>
           ) : (
             <Link
@@ -127,10 +133,15 @@ export function Sidebar({ role }: { role: Role }) {
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <Icon className="h-4 w-4 shrink-0" />
-              {label}
+              <span className="flex-1">{label}</span>
+              {badgeCount > 0 && (
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                  {badgeCount > 99 ? "99+" : badgeCount}
+                </span>
+              )}
             </Link>
-          ),
-        )}
+          );
+        })}
       </nav>
 
       <div className="border-t border-sidebar-border p-3">
@@ -148,7 +159,7 @@ export function Sidebar({ role }: { role: Role }) {
   );
 }
 
-export function MobileNav({ role }: { role: Role }) {
+export function MobileNav({ role, badges = {} }: { role: Role; badges?: Record<string, number> }) {
   const [open, setOpen] = useState(false);
   const items = NAV_ITEMS.filter((item) => hasAccess(role, item.module));
 
@@ -167,17 +178,25 @@ export function MobileNav({ role }: { role: Role }) {
           </SheetTitle>
         </SheetHeader>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-          {items.map(({ label, href, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </Link>
-          ))}
+          {items.map(({ label, href, icon: Icon }) => {
+            const badgeCount = badges[href] ?? 0;
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="flex-1">{label}</span>
+                {badgeCount > 0 && (
+                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                    {badgeCount > 99 ? "99+" : badgeCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
       </SheetContent>
     </Sheet>

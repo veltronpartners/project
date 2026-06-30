@@ -90,6 +90,10 @@ export function ComposeDialog({
             <Label htmlFor="attachments">Attachments</Label>
             <Input id="attachments" name="attachments" type="file" multiple />
           </div>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" name="use_branded_template" value="1" className="h-4 w-4 rounded border-input" />
+            Use branded email template
+          </label>
           {state?.error && <p className="text-sm text-danger">{state.error}</p>}
           <Button type="submit" disabled={pending} className="w-full">
             {pending ? "Sending…" : "Send"}
