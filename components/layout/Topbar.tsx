@@ -29,7 +29,7 @@ function initials(name: string) {
 
 export function Topbar({ user }: { user: User }) {
   return (
-    <header className="flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6">
+    <header className="flex min-h-16 items-center justify-between border-b border-border bg-card px-4 pt-[env(safe-area-inset-top)] md:px-6">
       <div className="flex items-center gap-2">
         <MobileNav role={user.role} />
         <BackButton />

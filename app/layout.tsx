@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Lora } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/shared/ThemeProvider";
+import { ServiceWorkerRegister } from "@/components/shared/ServiceWorkerRegister";
 import "./globals.css";
 
 const inter = Inter({
@@ -24,6 +25,18 @@ const lora = Lora({
 export const metadata: Metadata = {
   title: "Veltron Partners",
   description: "Veltron Partners internal operations portal",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Veltron",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#e3a31d",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -42,6 +55,7 @@ export default function RootLayout({
           <TooltipProvider>{children}</TooltipProvider>
           <Toaster richColors closeButton />
         </ThemeProvider>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

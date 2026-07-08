@@ -236,7 +236,7 @@ export function FloatingChatWidget({ userId }: { userId: string }) {
   }, []);
 
   const panelStyle = fullscreen
-    ? { inset: "0", width: "100%", height: "100%", transform: "none" }
+    ? { inset: "0", width: "100%", height: "100dvh", transform: "none" }
     : pos.x === 0 && pos.y === 0
       ? { bottom: "80px", right: "24px", width: "380px", height: "500px" }
       : { top: `${pos.y}px`, left: `${pos.x}px`, width: "380px", height: "500px" };
@@ -260,7 +260,7 @@ export function FloatingChatWidget({ userId }: { userId: string }) {
       {!open && (
         <button
           onClick={() => { setOpen(true); setView("list"); }}
-          className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-veltron-gold shadow-lg transition-transform hover:scale-105 focus:outline-none"
+          className="fixed right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-veltron-gold shadow-lg transition-transform hover:scale-105 focus:outline-none bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
           aria-label="Open chat"
         >
           <MessageCircle className="h-6 w-6 text-veltron-charcoal" />
@@ -277,12 +277,19 @@ export function FloatingChatWidget({ userId }: { userId: string }) {
           className={cn(
             "fixed z-50 flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl",
             fullscreen && "!inset-0 !w-full !h-full !rounded-none",
+            // A 380px floating panel doesn't fit a phone-width viewport — force
+            // the same edge-to-edge treatment as the manual fullscreen toggle.
+            "max-sm:!inset-0 max-sm:!w-full max-sm:!h-dvh max-sm:!rounded-none",
           )}
           style={panelStyle as React.CSSProperties}
         >
           {/* Header */}
           <div
-            className="flex cursor-move items-center justify-between bg-veltron-charcoal px-4 py-3 text-white"
+            className={cn(
+              "flex cursor-move items-center justify-between bg-veltron-charcoal px-4 py-3 text-white",
+              "max-sm:pt-[calc(0.75rem+env(safe-area-inset-top))]",
+              fullscreen && "pt-[calc(0.75rem+env(safe-area-inset-top))]",
+            )}
             onMouseDown={onMouseDown}
           >
             <div className="flex items-center gap-2 text-sm font-medium">
@@ -415,7 +422,13 @@ export function FloatingChatWidget({ userId }: { userId: string }) {
                 })}
                 <div ref={bottomRef} />
               </div>
-              <div className="flex items-end gap-2 border-t border-border p-2">
+              <div
+                className={cn(
+                  "flex items-end gap-2 border-t border-border p-2",
+                  "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+                  fullscreen && "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+                )}
+              >
                 <textarea
                   className="flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                   rows={1}
