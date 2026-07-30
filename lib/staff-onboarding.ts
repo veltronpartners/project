@@ -3,6 +3,8 @@ import { randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decrypt } from "@/lib/encryption";
 import { sendMail } from "@/lib/mail/smtp";
+import { getCompanyBranding } from "@/lib/branding";
+import { buildBrandedEmailHtml } from "@/lib/email/template";
 
 const ONBOARDING_LINK_TTL_DAYS = 7;
 const FALLBACK_SENDER = "notifications@veltronpartners.com";
@@ -68,6 +70,15 @@ export async function sendOnboardingLink(params: {
   const mailbox = creatorMailbox ?? fallbackMailbox;
   if (!mailbox) return { ok: false, error: "No mailbox available to send the onboarding email from." };
 
+  const branding = await getCompanyBranding();
+  const bodyHtml = `
+    <p>Hi ${params.userName},</p>
+    <p>Welcome to Veltron Partners. To set up your portal account, please complete your onboarding form:</p>
+    <p><a href="${link}">${link}</a></p>
+    <p>This link is valid for ${ONBOARDING_LINK_TTL_DAYS} days. You'll choose your own password as the last
+    step, and you won't be able to log in until the form is complete.</p>
+  `;
+
   const result = await sendMail(
     {
       host: mailbox.smtp_host,
@@ -81,13 +92,7 @@ export async function sendOnboardingLink(params: {
       to: params.contactEmail,
       subject: "Welcome to Veltron Partners — complete your onboarding",
       fromName: "Veltron Partners",
-      html: `
-        <p>Hi ${params.userName},</p>
-        <p>Welcome to Veltron Partners. To set up your portal account, please complete your onboarding form:</p>
-        <p><a href="${link}">${link}</a></p>
-        <p>This link is valid for ${ONBOARDING_LINK_TTL_DAYS} days. You'll choose your own password as the last
-        step, and you won't be able to log in until the form is complete.</p>
-      `,
+      html: buildBrandedEmailHtml(branding, { body: bodyHtml, isHtml: true }, "standard"),
     },
   );
   if (!result.ok) return { ok: false, error: "Couldn't send the onboarding email: " + result.error };

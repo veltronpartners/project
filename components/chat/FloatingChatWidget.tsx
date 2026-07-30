@@ -260,7 +260,7 @@ export function FloatingChatWidget({ userId }: { userId: string }) {
       {!open && (
         <button
           onClick={() => { setOpen(true); setView("list"); }}
-          className="fixed right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-veltron-gold shadow-lg transition-transform hover:scale-105 focus:outline-none bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          className="fixed right-6 z-50 hidden h-14 w-14 items-center justify-center rounded-full bg-veltron-gold shadow-lg transition-transform hover:scale-105 focus:outline-none bottom-[calc(1.5rem+env(safe-area-inset-bottom))] lg:flex"
           aria-label="Open chat"
         >
           <MessageCircle className="h-6 w-6 text-veltron-charcoal" />

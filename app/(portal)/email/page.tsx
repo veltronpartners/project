@@ -1,21 +1,32 @@
 import Link from "next/link";
+import { ChevronLeft, FileText, Image as ImageIcon, File as FileIcon, Pencil, Search } from "lucide-react";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { listFolders, listMessages, searchMessages, fetchRawMessage, setMessageFlag } from "@/lib/mail/imap";
 import { Input } from "@/components/ui/input";
 import { parseMessage } from "@/lib/mail/parser";
 import { sanitizeEmailHtml } from "@/lib/mail/sanitize";
+import { parseFromHeader, avatarInitial, avatarColorClass } from "@/lib/mail/format";
 import { getMailboxCredentials, getMyMailboxes } from "./actions";
 import { MailboxSwitcher } from "@/components/email/MailboxSwitcher";
 import { FolderList } from "@/components/email/FolderList";
+import { MobileFolderChips } from "@/components/email/MobileFolderChips";
+import { MobileComposeFab } from "@/components/email/MobileComposeFab";
 import { MessageList } from "@/components/email/MessageList";
 import { MessageActions } from "@/components/email/MessageActions";
 import { ComposeDialog } from "@/components/email/ComposeDialog";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 function extractEmailAddress(text: string): string {
   const match = text.match(/<([^>]+)>/);
   return match ? match[1] : text;
+}
+
+function iconForContentType(contentType: string) {
+  if (contentType.startsWith("image/")) return ImageIcon;
+  if (contentType === "application/pdf") return FileText;
+  return FileIcon;
 }
 
 function quoteBody(message: { from: string; date: string; text: string | null }): string {
@@ -89,20 +100,45 @@ export default async function EmailPage({
     }
   }
 
+  const listHref = `/email?mailbox=${encodeURIComponent(activeMailbox)}&folder=${encodeURIComponent(activeFolder)}`;
+  const senderInfo = activeMessage ? parseFromHeader(activeMessage.from) : null;
+
   return (
-    <div className="flex h-[calc(100vh-7rem)] gap-4">
-      <aside className="w-56 shrink-0 space-y-3 overflow-y-auto">
-        <ComposeDialog mailboxes={mailboxes} defaultFrom={activeMailbox} />
+    <div className="flex h-[calc(100vh-7rem)] gap-4 lg:h-[calc(100vh-7rem)]">
+      <aside className="hidden w-56 shrink-0 space-y-3 overflow-y-auto lg:block">
+        <ComposeDialog
+          mailboxes={mailboxes}
+          defaultFrom={activeMailbox}
+          listenGlobalOpen
+          trigger={
+            <Button className="w-full justify-start gap-3 rounded-2xl py-6 shadow-md hover:shadow-lg" size="lg">
+              <Pencil className="h-5 w-5" />
+              Compose
+            </Button>
+          }
+        />
         <MailboxSwitcher mailboxes={mailboxes} active={activeMailbox} />
         <FolderList folders={folders} mailbox={activeMailbox} activeFolder={activeFolder} />
       </aside>
 
-      <section className="w-80 shrink-0 overflow-y-auto rounded-md border border-border">
-        <form method="get" className="border-b border-border p-2">
+      <section
+        className={cn(
+          "w-full shrink-0 overflow-y-auto rounded-md border border-border lg:w-80",
+          activeMessage && "hidden lg:block",
+        )}
+      >
+        <form method="get" className="relative border-b border-border p-2">
           <input type="hidden" name="mailbox" value={activeMailbox} />
           <input type="hidden" name="folder" value={activeFolder} />
-          <Input name="q" placeholder="Search this folder…" defaultValue={query ?? ""} className="h-8 text-sm" />
+          <Search className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+          <Input
+            name="q"
+            placeholder="Search mail…"
+            defaultValue={query ?? ""}
+            className="h-9 rounded-full border-none bg-muted/50 pl-9 text-sm"
+          />
         </form>
+        <MobileFolderChips folders={folders} mailbox={activeMailbox} activeFolder={activeFolder} />
         {folderError ? (
           <p className="p-4 text-sm text-danger">{folderError}</p>
         ) : (
@@ -110,12 +146,21 @@ export default async function EmailPage({
         )}
       </section>
 
-      <section className="flex-1 overflow-y-auto rounded-md border border-border p-4">
+      <section
+        className={cn(
+          "flex-1 overflow-y-auto rounded-md border border-border p-4",
+          !activeMessage && "hidden lg:block",
+        )}
+      >
         {!activeMessage ? (
           <EmptyState message="Select a message to read it." />
         ) : (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <Link href={listHref} className="inline-flex items-center gap-1 text-xs text-text-muted lg:hidden">
+              <ChevronLeft className="h-4 w-4" />
+              Back
+            </Link>
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-heading text-lg font-semibold">{activeMessage.subject}</h2>
               {activeUid && (
                 <MessageActions
@@ -126,10 +171,22 @@ export default async function EmailPage({
                 />
               )}
             </div>
-            <div className="text-sm text-text-muted">
-              <p>From: {activeMessage.from}</p>
-              <p>To: {activeMessage.to}</p>
-              <p>{new Date(activeMessage.date).toLocaleString()}</p>
+            <div className="flex items-start gap-3">
+              {senderInfo && (
+                <div
+                  className={cn(
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                    avatarColorClass(senderInfo.name),
+                  )}
+                >
+                  {avatarInitial(senderInfo.name)}
+                </div>
+              )}
+              <div className="min-w-0 text-sm text-text-muted">
+                <p className="truncate text-foreground">{activeMessage.from}</p>
+                <p className="truncate">To: {activeMessage.to}</p>
+                <p>{new Date(activeMessage.date).toLocaleString()}</p>
+              </div>
             </div>
             <div className="flex gap-2">
               <ComposeDialog
@@ -163,18 +220,28 @@ export default async function EmailPage({
               <p className="whitespace-pre-wrap text-sm">{activeMessage.text}</p>
             )}
             {activeMessage.attachments.length > 0 && (
-              <div className="space-y-1 border-t border-border pt-2">
-                <p className="text-xs font-medium text-text-muted">Attachments</p>
-                {activeMessage.attachments.map((a, i) => (
-                  <p key={i} className="text-xs text-text-muted">
-                    {a.filename} ({Math.round(a.size / 1024)} KB)
-                  </p>
-                ))}
+              <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+                {activeMessage.attachments.map((a, i) => {
+                  const Icon = iconForContentType(a.contentType);
+                  return (
+                    <a
+                      key={i}
+                      href={`/api/email/attachment?mailbox=${encodeURIComponent(activeMailbox)}&folder=${encodeURIComponent(activeFolder)}&uid=${activeUid}&index=${i}`}
+                      className="flex items-center gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs transition-colors hover:bg-muted/40"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-text-muted" />
+                      <span className="max-w-[10rem] truncate font-medium">{a.filename}</span>
+                      <span className="shrink-0 text-text-muted">{Math.round(a.size / 1024)} KB</span>
+                    </a>
+                  );
+                })}
               </div>
             )}
           </div>
         )}
       </section>
+
+      {!activeMessage && <MobileComposeFab />}
     </div>
   );
 }

@@ -30,15 +30,26 @@ export function FolderList({
             key={f.path}
             href={`/email?mailbox=${encodeURIComponent(mailbox)}&folder=${encodeURIComponent(f.path)}`}
             className={cn(
-              "flex items-center justify-between rounded-md px-2 py-1.5 text-sm",
-              f.path === activeFolder ? "bg-accent font-medium" : "hover:bg-muted/40",
+              "flex items-center justify-between rounded-full px-3 py-1.5 text-sm transition-colors",
+              f.path === activeFolder
+                ? "bg-veltron-gold-muted font-semibold text-veltron-charcoal"
+                : "text-foreground hover:bg-muted/50",
             )}
           >
             <span className="flex items-center gap-2">
               <Icon className="h-4 w-4" />
               {f.name}
             </span>
-            {f.unread > 0 && <span className="text-xs text-text-muted">{f.unread}</span>}
+            {f.unread > 0 && (
+              <span
+                className={cn(
+                  "text-xs",
+                  f.path === activeFolder ? "font-semibold text-veltron-charcoal" : "text-text-muted",
+                )}
+              >
+                {f.unread}
+              </span>
+            )}
           </Link>
         );
       })}

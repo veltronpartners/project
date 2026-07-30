@@ -89,32 +89,58 @@ export default async function PortfolioProfilePage({
         </TabsContent>
 
         <TabsContent value="kpis" className="mt-4 space-y-4">
-          {editable && <KpiForm portfolioId={id} />}
-          {!kpis || kpis.length === 0 ? (
-            <EmptyState message="No KPIs tracked yet for this company." />
-          ) : (
-            <div className="space-y-3">
-              {(kpis as PortfolioKpi[]).map((k) => {
-                const target = Number(k.target);
-                const current = Number(k.current_value);
-                const pct =
-                  !Number.isNaN(target) && !Number.isNaN(current) && target > 0
-                    ? Math.min(100, Math.round((current / target) * 100))
-                    : null;
-                return (
-                  <div key={k.id} className="rounded-md border border-border p-3">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium">{k.kpi_name}</span>
-                      <span className="text-text-muted">
-                        {k.current_value ?? "—"} / {k.target ?? "—"} {k.unit ?? ""}
-                      </span>
-                    </div>
-                    {pct !== null && <Progress value={pct} className="mt-2" />}
+          {(() => {
+            const allKpis = (kpis ?? []) as PortfolioKpi[];
+            const topLevel = allKpis.filter((k) => !k.parent_kpi_id);
+            const childrenOf = (parentId: string) => allKpis.filter((k) => k.parent_kpi_id === parentId);
+
+            function KpiRow({ k }: { k: PortfolioKpi }) {
+              const target = Number(k.target);
+              const current = Number(k.current_value);
+              const pct =
+                !Number.isNaN(target) && !Number.isNaN(current) && target > 0
+                  ? Math.min(100, Math.round((current / target) * 100))
+                  : null;
+              return (
+                <div className="rounded-md border border-border p-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium">{k.kpi_name}</span>
+                    <span className="text-text-muted">
+                      {k.current_value ?? "—"} / {k.target ?? "—"} {k.unit ?? ""}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  {pct !== null && <Progress value={pct} className="mt-2" />}
+                </div>
+              );
+            }
+
+            return (
+              <>
+                {editable && <KpiForm portfolioId={id} topLevelKpis={topLevel} />}
+                {topLevel.length === 0 ? (
+                  <EmptyState message="No KPIs tracked yet for this company." />
+                ) : (
+                  <div className="space-y-3">
+                    {topLevel.map((k) => {
+                      const children = childrenOf(k.id);
+                      return (
+                        <div key={k.id} className="space-y-2">
+                          <KpiRow k={k} />
+                          {children.length > 0 && (
+                            <div className="ml-6 space-y-2 border-l border-border pl-4">
+                              {children.map((child) => (
+                                <KpiRow key={child.id} k={child} />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </TabsContent>
 
         <TabsContent value="actions" className="mt-4 space-y-4">
@@ -151,8 +177,8 @@ export default async function PortfolioProfilePage({
           {!meetings || meetings.length === 0 ? (
             <EmptyState message="No meetings scheduled for this company yet." />
           ) : (
-            <div className="overflow-x-auto rounded-md border border-border">
-              <table className="w-full text-sm">
+            <div className="overflow-x-hidden lg:overflow-x-auto rounded-md border border-border">
+              <table className="w-full table-fixed text-sm lg:table-auto">
                 <thead className="bg-muted/40 text-left text-text-muted">
                   <tr>
                     <th className="px-4 py-2 font-medium">Title</th>

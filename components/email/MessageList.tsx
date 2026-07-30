@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Paperclip, Star, Archive, Trash2 } from "lucide-react";
+import { Paperclip, Star, Archive, Trash2, MailOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { archiveMessage, deleteMessage } from "@/app/(portal)/email/actions";
+import { archiveMessage, deleteMessage, toggleStar, markAsRead } from "@/app/(portal)/email/actions";
 import { Button } from "@/components/ui/button";
+import { parseFromHeader, avatarInitial, avatarColorClass } from "@/lib/mail/format";
 import type { MessageSummary } from "@/lib/mail/imap";
+
+const SWIPE_THRESHOLD = 72;
 
 export function MessageList({
   messages,
@@ -84,40 +87,149 @@ export function MessageList({
         )}
       </div>
 
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-border/70">
         {messages.map((m) => (
-          <div
+          <MessageRow
             key={m.uid}
-            className={cn(
-              "flex items-start gap-2 px-3 py-2.5",
-              m.uid === activeUid ? "bg-accent" : "hover:bg-muted/30",
-            )}
-          >
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={selected.has(m.uid)}
-              onChange={() => toggle(m.uid)}
-              aria-label={`Select message: ${m.subject}`}
-            />
-            <Link
-              href={`/email?mailbox=${encodeURIComponent(mailbox)}&folder=${encodeURIComponent(folder)}&uid=${m.uid}`}
-              className={cn("block min-w-0 flex-1", !m.seen && "font-semibold")}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm">{m.from}</span>
-                <span className="shrink-0 text-xs text-text-muted">
-                  {new Date(m.date).toLocaleDateString()}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-sm text-text-muted">
-                {m.flagged && <Star className="h-3 w-3 fill-veltron-gold text-veltron-gold" />}
-                <span className="truncate">{m.subject}</span>
-                {m.hasAttachments && <Paperclip className="h-3 w-3 shrink-0" />}
-              </div>
-            </Link>
-          </div>
+            message={m}
+            mailbox={mailbox}
+            folder={folder}
+            active={m.uid === activeUid}
+            selected={selected.has(m.uid)}
+            onToggleSelect={() => toggle(m.uid)}
+          />
         ))}
+      </div>
+    </div>
+  );
+}
+
+function MessageRow({
+  message,
+  mailbox,
+  folder,
+  active,
+  selected,
+  onToggleSelect,
+}: {
+  message: MessageSummary;
+  mailbox: string;
+  folder: string;
+  active: boolean;
+  selected: boolean;
+  onToggleSelect: () => void;
+}) {
+  const { name } = parseFromHeader(message.from);
+  const [, startTransition] = useTransition();
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startXRef = useRef<number | null>(null);
+
+  function onPointerDown(e: React.PointerEvent) {
+    if (e.pointerType !== "touch") return;
+    startXRef.current = e.clientX;
+    setDragging(true);
+  }
+  function onPointerMove(e: React.PointerEvent) {
+    if (startXRef.current === null) return;
+    const delta = e.clientX - startXRef.current;
+    setDragX(Math.max(-120, Math.min(0, delta)));
+  }
+  function endDrag() {
+    if (Math.abs(dragX) > SWIPE_THRESHOLD) {
+      startTransition(() => {
+        archiveMessage(mailbox, folder, message.uid);
+      });
+    }
+    setDragX(0);
+    setDragging(false);
+    startXRef.current = null;
+  }
+
+  return (
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-y-0 right-0 flex w-20 items-center justify-center bg-veltron-gold text-veltron-charcoal lg:hidden">
+        <Archive className="h-5 w-5" />
+      </div>
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        style={{ transform: `translateX(${dragX}px)`, transition: dragging ? "none" : "transform 200ms ease" }}
+        className={cn(
+          "group flex items-center gap-2 bg-card px-2 py-2.5 sm:px-3",
+          active ? "bg-accent" : "hover:bg-muted/40",
+        )}
+      >
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelect}
+          aria-label={`Select message: ${message.subject}`}
+        />
+        <button
+          type="button"
+          onClick={() => startTransition(() => toggleStar(mailbox, folder, message.uid, !message.flagged))}
+          className="shrink-0 p-1 text-text-muted hover:text-veltron-gold"
+          aria-label={message.flagged ? "Unstar" : "Star"}
+        >
+          <Star className={message.flagged ? "h-4 w-4 fill-veltron-gold text-veltron-gold" : "h-4 w-4"} />
+        </button>
+        <div
+          className={cn(
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+            avatarColorClass(name),
+          )}
+        >
+          {avatarInitial(name)}
+        </div>
+        <Link
+          href={`/email?mailbox=${encodeURIComponent(mailbox)}&folder=${encodeURIComponent(folder)}&uid=${message.uid}`}
+          className="min-w-0 flex-1"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className={cn("truncate text-sm", !message.seen && "font-semibold text-foreground")}>{name}</span>
+            <span className="shrink-0 text-xs text-text-muted group-hover:hidden">
+              {new Date(message.date).toLocaleDateString()}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-text-muted">
+            <span className="truncate">{message.subject}</span>
+            {message.hasAttachments && <Paperclip className="h-3 w-3 shrink-0" />}
+          </div>
+        </Link>
+        <div className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Archive"
+            onClick={() => startTransition(() => archiveMessage(mailbox, folder, message.uid))}
+          >
+            <Archive className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Delete"
+            onClick={() => startTransition(() => deleteMessage(mailbox, folder, message.uid))}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+          {!message.seen && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Mark as read"
+              onClick={() => startTransition(() => markAsRead(mailbox, folder, message.uid))}
+            >
+              <MailOpen className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

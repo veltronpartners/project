@@ -46,7 +46,7 @@ export function OnboardingForm({ token, companyEmail }: { token: string; company
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="username">Username *</Label>
-            <Input id="username" name="username" required placeholder="e.g. michael.o" pattern="[a-zA-Z0-9._-]+" title="Letters, numbers, dots, hyphens, underscores only" />
+            <Input id="username" name="username" required placeholder="e.g. michael.o" pattern="[a-zA-Z0-9._\\-]+" title="Letters, numbers, dots, hyphens, underscores only" />
             <p className="text-xs text-text-muted">Lowercase letters, numbers, dots, hyphens only. No spaces.</p>
           </div>
           <div className="space-y-1">

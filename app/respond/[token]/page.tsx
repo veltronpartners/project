@@ -31,7 +31,7 @@ export default async function RespondPage({
   const form = result.form as unknown as FormRecord;
   const isOnboarding = form.form_type === "onboarding";
   const feeMandatory = isOnboarding && result.link.fee_mandatory;
-  const feeKobo = feeMandatory ? await getOnboardingFeeKobo(result.link.company_size) : 0;
+  const feeKobo = feeMandatory ? await getOnboardingFeeKobo(result.link.company_size, result.link.custom_fee_kobo) : 0;
 
   return (
     <div className="min-h-screen bg-background">

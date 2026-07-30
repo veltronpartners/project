@@ -12,6 +12,7 @@ export async function saveNotificationPreferences(formData: FormData) {
   for (const { key } of NOTIFICATION_CATEGORIES) {
     categories[key] = {
       in_app: formData.get(`${key}_in_app`) === "on",
+      push: formData.get(`${key}_push`) === "on",
       email: formData.get(`${key}_email`) === "on",
     };
   }

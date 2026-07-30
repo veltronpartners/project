@@ -3,6 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { decrypt } from "@/lib/encryption";
 import { sendMail } from "@/lib/mail/smtp";
 import { withDefaults } from "@/lib/notification-categories";
+import { getCompanyBranding } from "@/lib/branding";
+import { buildBrandedEmailHtml } from "@/lib/email/template";
+import { sendPushToUser } from "@/lib/push";
 import type { Notification } from "@/types";
 
 export async function createNotification(params: {
@@ -37,6 +40,14 @@ export async function createNotification(params: {
 
   if (prefs.email) {
     await relayNotificationEmail(params.userId, params.title, params.message);
+  }
+
+  if (prefs.push) {
+    await sendPushToUser(params.userId, {
+      title: params.title,
+      body: params.message,
+      link: params.link,
+    });
   }
 }
 
@@ -79,6 +90,8 @@ async function relayNotificationEmail(userId: string, title: string, message?: s
   if (!recipient || !mailbox) return;
 
   try {
+    const branding = await getCompanyBranding();
+    const bodyHtml = `<p>${title}</p>${message ? `<p>${message}</p>` : ""}`;
     await sendMail(
       {
         host: mailbox.smtp_host,
@@ -91,7 +104,7 @@ async function relayNotificationEmail(userId: string, title: string, message?: s
       {
         to: recipient.email,
         subject: `Veltron Portal: ${title}`,
-        html: `<p>${title}</p>${message ? `<p>${message}</p>` : ""}`,
+        html: buildBrandedEmailHtml(branding, { body: bodyHtml, isHtml: true }, "standard"),
         fromName: "Veltron Portal",
       },
     );

@@ -3,6 +3,8 @@ import { randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decrypt } from "@/lib/encryption";
 import { sendMail } from "@/lib/mail/smtp";
+import { getCompanyBranding } from "@/lib/branding";
+import { buildBrandedEmailHtml } from "@/lib/email/template";
 
 const RESET_LINK_TTL_HOURS = 48;
 const FALLBACK_SENDER = "notifications@veltronpartners.com";
@@ -62,6 +64,15 @@ export async function sendPasswordResetLink(params: {
   const mailbox = creatorMailbox ?? fallbackMailbox;
   if (!mailbox) return { ok: false, error: "No mailbox available to send the reset email from." };
 
+  const branding = await getCompanyBranding();
+  const bodyHtml = `
+    <p>Hi ${params.userName},</p>
+    <p>Use this link to set a new password for your portal account:</p>
+    <p><a href="${link}">${link}</a></p>
+    <p>This link is valid for ${RESET_LINK_TTL_HOURS} hours. If you didn't request this, contact your
+    Director.</p>
+  `;
+
   const result = await sendMail(
     {
       host: mailbox.smtp_host,
@@ -75,13 +86,7 @@ export async function sendPasswordResetLink(params: {
       to: params.userEmail,
       subject: "Reset your Veltron Partners portal password",
       fromName: "Veltron Partners",
-      html: `
-        <p>Hi ${params.userName},</p>
-        <p>Use this link to set a new password for your portal account:</p>
-        <p><a href="${link}">${link}</a></p>
-        <p>This link is valid for ${RESET_LINK_TTL_HOURS} hours. If you didn't request this, contact your
-        Director.</p>
-      `,
+      html: buildBrandedEmailHtml(branding, { body: bodyHtml, isHtml: true }, "standard"),
     },
   );
   if (!result.ok) return { ok: false, error: "Couldn't send the reset email: " + result.error };

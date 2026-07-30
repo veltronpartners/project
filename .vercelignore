@@ -1,0 +1,2 @@
+# Large binaries staged for external hosting (exceed Vercel's 100MB deploy limit)
+public/downloads/

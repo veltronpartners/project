@@ -160,6 +160,7 @@ const kpiSchema = z.object({
   target: z.string().optional(),
   current_value: z.string().optional(),
   unit: z.string().optional(),
+  parent_kpi_id: z.string().optional(),
 });
 
 export async function addKpi(portfolioId: string, _prevState: FormState, formData: FormData) {
@@ -177,6 +178,7 @@ export async function addKpi(portfolioId: string, _prevState: FormState, formDat
     target: emptyToNull(parsed.data.target),
     current_value: emptyToNull(parsed.data.current_value),
     unit: emptyToNull(parsed.data.unit),
+    parent_kpi_id: emptyToNull(parsed.data.parent_kpi_id),
     last_updated: new Date().toISOString().slice(0, 10),
   });
   if (error) return { error: error.message };

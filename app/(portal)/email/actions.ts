@@ -6,7 +6,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { decrypt } from "@/lib/encryption";
 import { logAudit } from "@/lib/audit";
-import { setMessageFlag, moveMessage as imapMoveMessage, listFolders, type MailAccountCredentials } from "@/lib/mail/imap";
+import {
+  setMessageFlag,
+  moveMessage as imapMoveMessage,
+  appendMessage,
+  listFolders,
+  type MailAccountCredentials,
+} from "@/lib/mail/imap";
 import { sendMail } from "@/lib/mail/smtp";
 import { getCompanyBranding } from "@/lib/branding";
 import {
@@ -144,6 +150,11 @@ export async function sendEmail(_prevState: FormState, formData: FormData): Prom
   });
   if (!result.ok) return { error: "Send failed: " + result.error };
 
+  if (result.raw) {
+    const sentFolder = await resolveFolderPath(creds, ["Sent", "Sent Items", "Sent Messages"]);
+    if (sentFolder) await appendMessage(creds, sentFolder, result.raw).catch(() => undefined);
+  }
+
   await logAudit({
     actorId: user.id,
     action: "created",
@@ -170,11 +181,13 @@ export async function markAsRead(mailboxEmail: string, folder: string, uid: numb
   revalidatePath("/email");
 }
 
-/** Mail servers vary in how they nest special folders (e.g. "Archive" vs
- * "INBOX.Archive"). Resolve the real path by name instead of assuming. */
-async function resolveFolderPath(creds: MailAccountCredentials, name: string): Promise<string | null> {
+/** Mail servers vary in how they nest/name special folders (e.g. "Archive" vs
+ * "INBOX.Archive", or "Sent" vs "Sent Items"). Resolve the real path by
+ * trying each candidate name instead of assuming. */
+async function resolveFolderPath(creds: MailAccountCredentials, name: string | string[]): Promise<string | null> {
+  const candidates = (Array.isArray(name) ? name : [name]).map((n) => n.toLowerCase());
   const folders = await listFolders(creds);
-  return folders.find((f) => f.name.toLowerCase() === name.toLowerCase())?.path ?? null;
+  return folders.find((f) => candidates.includes(f.name.toLowerCase()))?.path ?? null;
 }
 
 export async function archiveMessage(mailboxEmail: string, folder: string, uid: number) {

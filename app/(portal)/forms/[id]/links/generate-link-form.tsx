@@ -100,18 +100,36 @@ export function GenerateLinkForm({
             Require onboarding fee
           </label>
           {feeMandatory && feeConfig && (
-            <div className="space-y-1 pl-6">
-              <Label htmlFor="company_size">Company size</Label>
-              <Select name="company_size" value={companySize} onValueChange={setCompanySize}>
-                <SelectTrigger id="company_size" className="w-56">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="small">Small — {feeLabel(feeConfig.fee_small_kobo)}</SelectItem>
-                  <SelectItem value="medium">Medium — {feeLabel(feeConfig.fee_medium_kobo)}</SelectItem>
-                  <SelectItem value="large">Large — {feeLabel(feeConfig.fee_large_kobo)}</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="space-y-3 pl-6">
+              <div className="space-y-1">
+                <Label htmlFor="company_size">Company size</Label>
+                <Select name="company_size" value={companySize} onValueChange={setCompanySize}>
+                  <SelectTrigger id="company_size" className="w-56">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="small">Small — {feeLabel(feeConfig.fee_small_kobo)}</SelectItem>
+                    <SelectItem value="medium">Medium — {feeLabel(feeConfig.fee_medium_kobo)}</SelectItem>
+                    <SelectItem value="large">Large — {feeLabel(feeConfig.fee_large_kobo)}</SelectItem>
+                    <SelectItem value="custom">Custom amount</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {companySize === "custom" && (
+                <div className="space-y-1">
+                  <Label htmlFor="custom_amount_naira">Custom amount (₦) *</Label>
+                  <Input
+                    id="custom_amount_naira"
+                    name="custom_amount_naira"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    className="w-56"
+                    placeholder="e.g. 350000"
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>

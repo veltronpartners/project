@@ -5,8 +5,16 @@ import { addKpi, type FormState } from "@/app/(portal)/portfolio/actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { PortfolioKpi } from "@/types";
 
-export function KpiForm({ portfolioId }: { portfolioId: string }) {
+export function KpiForm({ portfolioId, topLevelKpis }: { portfolioId: string; topLevelKpis: PortfolioKpi[] }) {
   const action = addKpi.bind(null, portfolioId);
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, undefined);
 
@@ -28,6 +36,21 @@ export function KpiForm({ portfolioId }: { portfolioId: string }) {
         <Label htmlFor="unit">Unit</Label>
         <Input id="unit" name="unit" className="w-20" />
       </div>
+      {topLevelKpis.length > 0 && (
+        <div className="space-y-1">
+          <Label htmlFor="parent_kpi_id">Group under (optional)</Label>
+          <Select name="parent_kpi_id">
+            <SelectTrigger id="parent_kpi_id" className="w-48">
+              <SelectValue placeholder="None — top-level KPI" />
+            </SelectTrigger>
+            <SelectContent>
+              {topLevelKpis.map((k) => (
+                <SelectItem key={k.id} value={k.id}>{k.kpi_name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <Button type="submit" disabled={pending}>
         {pending ? "Adding…" : "Add KPI"}
       </Button>

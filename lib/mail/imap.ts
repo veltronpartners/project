@@ -61,6 +61,12 @@ export type MessageSummary = {
   hasAttachments: boolean;
 };
 
+function formatEnvelopeFrom(addr?: { name?: string; address?: string }): string {
+  if (!addr) return "Unknown";
+  if (addr.name && addr.address) return `${addr.name} <${addr.address}>`;
+  return addr.address ?? addr.name ?? "Unknown";
+}
+
 export async function listMessages(
   creds: MailAccountCredentials,
   folder: string,
@@ -81,7 +87,7 @@ export async function listMessages(
         messages.push({
           uid: msg.uid,
           subject: msg.envelope?.subject ?? "(no subject)",
-          from: msg.envelope?.from?.[0]?.address ?? msg.envelope?.from?.[0]?.name ?? "Unknown",
+          from: formatEnvelopeFrom(msg.envelope?.from?.[0]),
           date: (msg.envelope?.date ?? new Date()).toISOString(),
           seen: msg.flags?.has("\\Seen") ?? false,
           flagged: msg.flags?.has("\\Flagged") ?? false,
@@ -133,6 +139,18 @@ export async function setMessageFlag(
     } finally {
       lock.release();
     }
+  });
+}
+
+/** Files a raw RFC822 message into a mailbox folder — used to save a copy
+ * of an outgoing message into Sent, since SMTP delivery alone doesn't. */
+export async function appendMessage(
+  creds: MailAccountCredentials,
+  folder: string,
+  raw: Buffer,
+): Promise<void> {
+  await withClient(creds, async (client) => {
+    await client.append(folder, raw, ["\\Seen"]);
   });
 }
 

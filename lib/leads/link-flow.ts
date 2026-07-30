@@ -13,7 +13,15 @@ export function generateLinkToken(): string {
 type LinkLookupResult =
   | {
       usable: true;
-      link: { id: string; form_id: string; status: string; expires_at: string; fee_mandatory: boolean; company_size: string | null };
+      link: {
+        id: string;
+        form_id: string;
+        status: string;
+        expires_at: string;
+        fee_mandatory: boolean;
+        company_size: string | null;
+        custom_fee_kobo: number | null;
+      };
       form: { id: string; title: string; description: string | null; schema: unknown; form_type: string | null };
     }
   | { usable: false; reason: "submitted" | "expired" | "revoked" | "not_found" };
@@ -46,14 +54,21 @@ export async function getFormLinkByToken(token: string): Promise<LinkLookupResul
       ...link,
       fee_mandatory: link.fee_mandatory ?? false,
       company_size: link.company_size ?? null,
+      custom_fee_kobo: link.custom_fee_kobo ?? null,
     },
     form,
   };
 }
 
 /** Returns the fee in kobo for a given company size, or the medium-tier
- * fallback if size is unspecified. Admin-client-safe (no session needed). */
-export async function getOnboardingFeeKobo(companySize: string | null): Promise<number> {
+ * fallback if size is unspecified. A "custom" size uses customFeeKobo
+ * (the one-off amount staff typed when generating the link) instead of
+ * a standard tier. Admin-client-safe (no session needed). */
+export async function getOnboardingFeeKobo(
+  companySize: string | null,
+  customFeeKobo?: number | null,
+): Promise<number> {
+  if (companySize === "custom") return customFeeKobo ?? FALLBACK_FEE_KOBO;
   const admin = createAdminClient();
   const { data } = await admin.from("onboarding_fee_config").select("*").maybeSingle();
   if (!data) return FALLBACK_FEE_KOBO;
@@ -140,15 +155,7 @@ export async function initiateOnboardingPayment(params: {
   const found = await getFormLinkByToken(params.token);
   if (!found.usable) return { ok: false, error: "This link is no longer active." };
 
-  // Look up the fee amount from the config table based on the link's company_size
-  const { data: feeConfig } = await admin.from("onboarding_fee_config").select("*").maybeSingle();
-  const companySize = found.link.company_size;
-  const feeKobo =
-    companySize === "small"
-      ? (feeConfig?.fee_small_kobo ?? FALLBACK_FEE_KOBO)
-      : companySize === "large"
-        ? (feeConfig?.fee_large_kobo ?? FALLBACK_FEE_KOBO)
-        : (feeConfig?.fee_medium_kobo ?? FALLBACK_FEE_KOBO);
+  const feeKobo = await getOnboardingFeeKobo(found.link.company_size, found.link.custom_fee_kobo);
 
   const reference = `onboard_${found.link.id}_${randomBytes(8).toString("hex")}`;
 

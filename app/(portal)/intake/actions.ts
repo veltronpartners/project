@@ -10,6 +10,7 @@ import { canEdit } from "@/lib/permissions";
 import { routeApproval } from "@/lib/approvals/policy-engine";
 import { applyApprovalDecision } from "@/lib/approvals/apply";
 import { notifyMany } from "@/lib/notifications";
+import { computeHealthScore, isDiligenceComplete, legalGateBlocked, type DiligenceDomain, type DomainScores } from "@/lib/vcore";
 
 export type FormState = { error?: string } | undefined;
 
@@ -74,6 +75,43 @@ export async function createIntake(
 
   revalidatePath("/intake");
   redirect(`/intake/${data.id}/stage/1`);
+}
+
+// Only the three "working" statuses are draggable on the pipeline board.
+// Approved/Declined are outcomes of the formal Stage 5 decision + approval
+// routing process (recordFinalDecision / routeApproval) — letting a drag
+// silently set either would bypass that process entirely, so this action
+// refuses to set them.
+const BOARD_DRAGGABLE_STATUSES = ["pending", "in_progress", "under_review"] as const;
+
+export async function updateEngagementStatus(engagementId: string, status: string) {
+  const user = await getCurrentStaffUser();
+  if (!canEdit(user.role, "intake")) return;
+  if (!(BOARD_DRAGGABLE_STATUSES as readonly string[]).includes(status)) return;
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("engagements")
+    .select("overall_status, company_name")
+    .eq("id", engagementId)
+    .maybeSingle();
+  if (!before || !(BOARD_DRAGGABLE_STATUSES as readonly string[]).includes(before.overall_status)) return;
+  if (before.overall_status === status) return;
+
+  const { error } = await supabase.from("engagements").update({ overall_status: status }).eq("id", engagementId);
+  if (error) return;
+
+  await logAudit({
+    actorId: user.id,
+    action: "updated",
+    resourceType: "engagement",
+    resourceId: engagementId,
+    resourceName: before.company_name,
+    oldValue: { overall_status: before.overall_status },
+    newValue: { overall_status: status },
+  });
+
+  revalidatePath("/intake");
 }
 
 export async function updateChecklistItem(
@@ -229,6 +267,21 @@ export async function recordFinalDecision(
     .maybeSingle();
   if (!engagement) return { error: "Engagement not found." };
 
+  // Legal is a gate, not a score (brief §4.2) — a legal red flag on file
+  // blocks Approved outright, since this is what actually converts the
+  // engagement into a Portfolio Partner (lib/approvals/apply.ts).
+  if (parsed.data.final_decision === "Approved") {
+    const { data: legalDomain } = await supabase
+      .from("engagement_diligence_domains")
+      .select("red_flag")
+      .eq("engagement_id", engagementId)
+      .eq("domain", "legal")
+      .maybeSingle();
+    if (legalDomain?.red_flag) {
+      return { error: "This engagement has an open legal red flag — it can only be Declined or left Pending Further Review until Governance & Risk clears it." };
+    }
+  }
+
   // Approving/declining a new portfolio company is Tier 1 (Section 12.2) —
   // record the team's recommendation, then route it through the approval
   // queue rather than acting on it directly (Section 17: never bypass).
@@ -340,4 +393,110 @@ export async function logInDecisionLog(engagementId: string) {
   });
 
   revalidatePath(`/intake/${engagementId}/stage/6`);
+}
+
+/** Scoring integrity is Governance & Risk's job (brief §3) — RLS also
+ * enforces this, this is just the friendlier error message. */
+function isGovernanceAssessor(role: string): boolean {
+  return role === "director" || role === "compliance_officer";
+}
+
+export async function saveDiligenceDomain(
+  engagementId: string,
+  domain: DiligenceDomain,
+  fields: { score?: number; red_flag?: boolean; findings?: string },
+) {
+  const user = await getCurrentStaffUser();
+  if (!isGovernanceAssessor(user.role)) return;
+
+  const supabase = await createClient();
+  const { data: engagement } = await supabase
+    .from("engagements")
+    .select("company_name")
+    .eq("id", engagementId)
+    .maybeSingle();
+  if (!engagement) return;
+
+  const { error } = await supabase.from("engagement_diligence_domains").upsert(
+    {
+      engagement_id: engagementId,
+      domain,
+      ...fields,
+      assessed_by: user.id,
+      assessed_at: new Date().toISOString(),
+    },
+    { onConflict: "engagement_id,domain" },
+  );
+  if (error) return;
+
+  await logAudit({
+    actorId: user.id,
+    action: "updated",
+    resourceType: "engagement_diligence_domain",
+    resourceId: engagementId,
+    resourceName: `${engagement.company_name} — ${domain}`,
+    newValue: fields,
+  });
+
+  revalidatePath(`/intake/${engagementId}/stage/3`);
+}
+
+const diligenceRatingSchema = z.object({
+  diligence_rating: z.enum(["accept", "accept_with_conditions", "defer", "decline"]),
+});
+
+export async function recordDiligenceRating(
+  engagementId: string,
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await getCurrentStaffUser();
+  if (!isGovernanceAssessor(user.role)) {
+    return { error: "Only Governance & Risk (or a Director) can record the diligence rating." };
+  }
+
+  const parsed = diligenceRatingSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Select a diligence rating." };
+
+  const supabase = await createClient();
+  const [{ data: engagement }, { data: domainRows }] = await Promise.all([
+    supabase.from("engagements").select("company_name").eq("id", engagementId).maybeSingle(),
+    supabase.from("engagement_diligence_domains").select("domain, score, red_flag").eq("engagement_id", engagementId),
+  ]);
+  if (!engagement) return { error: "Engagement not found." };
+
+  const domains = (domainRows ?? []) as { domain: DiligenceDomain; score: number | null; red_flag: boolean }[];
+  const domainScores: DomainScores = Object.fromEntries(domains.map((d) => [d.domain, d.score]));
+  if (!isDiligenceComplete(domainScores)) {
+    return { error: "Score all seven domains before recording a diligence rating." };
+  }
+
+  const legalBlocked = legalGateBlocked(domains);
+  if (legalBlocked && (parsed.data.diligence_rating === "accept" || parsed.data.diligence_rating === "accept_with_conditions")) {
+    return { error: "This engagement has an open legal red flag — only Defer or Decline are available until it's cleared." };
+  }
+
+  const healthScore = computeHealthScore(domainScores);
+
+  const { error } = await supabase
+    .from("engagements")
+    .update({
+      health_score: healthScore,
+      diligence_rating: parsed.data.diligence_rating,
+      diligence_completed_at: new Date().toISOString(),
+    })
+    .eq("id", engagementId);
+  if (error) return { error: error.message };
+
+  await logAudit({
+    actorId: user.id,
+    action: "signed_off",
+    resourceType: "engagement_diligence",
+    resourceId: engagementId,
+    resourceName: engagement.company_name,
+    newValue: { diligence_rating: parsed.data.diligence_rating, health_score: healthScore },
+  });
+
+  revalidatePath(`/intake/${engagementId}/stage/3`);
+  return undefined;
 }

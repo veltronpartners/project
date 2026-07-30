@@ -87,6 +87,7 @@ export interface PortfolioKpi {
   unit: string | null;
   last_updated: string | null;
   notes: string | null;
+  parent_kpi_id: string | null;
 }
 
 export interface PortfolioAction {
@@ -128,8 +129,22 @@ export interface Engagement {
   final_decision: "Approved" | "Declined" | "Pending Further Review" | null;
   decline_reason: string | null;
   linked_portfolio_id: string | null;
+  health_score: number | null;
+  diligence_rating: "accept" | "accept_with_conditions" | "defer" | "decline" | null;
+  diligence_completed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface EngagementDiligenceDomain {
+  id: string;
+  engagement_id: string;
+  domain: "legal" | "financial" | "operations" | "hr" | "technology" | "governance" | "market";
+  score: number | null;
+  red_flag: boolean;
+  findings: string | null;
+  assessed_by: string | null;
+  assessed_at: string | null;
 }
 
 export type ChecklistItemStatus = "pending" | "complete" | "flagged" | "na";
@@ -304,6 +319,9 @@ export interface FormLinkToken {
   status: "active" | "submitted" | "expired" | "revoked";
   submission_id: string | null;
   email_sent_at: string | null;
+  fee_mandatory: boolean;
+  company_size: "small" | "medium" | "large" | "custom" | null;
+  custom_fee_kobo: number | null;
   created_at: string;
 }
 
@@ -778,12 +796,59 @@ export interface Notification {
     | "leave_request"
     | "flagged_item"
     | "approval_pending"
-    | "meeting_reminder";
+    | "meeting_reminder"
+    | "commission_activity";
   title: string;
   message: string | null;
   link: string | null;
   is_read: boolean;
   created_at: string;
+}
+
+export type CommissionSplitStatus = "pending_approval" | "approved" | "rejected";
+
+export interface CommissionSplit {
+  id: string;
+  title: string;
+  total_amount: number;
+  currency: string;
+  created_by: string;
+  status: CommissionSplitStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejected_by: string | null;
+  rejected_at: string | null;
+  rejected_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommissionSplitShare {
+  id: string;
+  split_id: string;
+  user_id: string;
+  role_label: string;
+  percentage: number;
+  amount: number;
+  created_at: string;
+}
+
+export type CommissionWithdrawalStatus = "pending_finance" | "pending_director" | "approved" | "rejected";
+
+export interface CommissionWithdrawal {
+  id: string;
+  user_id: string;
+  amount: number;
+  status: CommissionWithdrawalStatus;
+  finance_reviewed_by: string | null;
+  finance_reviewed_at: string | null;
+  director_approved_by: string | null;
+  director_approved_at: string | null;
+  rejected_by: string | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface PartnerNotification {

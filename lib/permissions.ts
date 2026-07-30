@@ -18,7 +18,8 @@ export type Module =
   | "calendar"
   | "reports"
   | "admin"
-  | "audit_log";
+  | "audit_log"
+  | "commissions";
 
 /**
  * full = unrestricted; edit = read/write on records the role is entitled to;
@@ -215,6 +216,20 @@ const MATRIX: Record<Module, Record<Role, AccessLevel>> = {
     cpo: "none",
     compliance_officer: "full",
     secretary: "none",
+    staff: "none",
+  },
+  // Deal-commission splits for founding staff only (director, cpo,
+  // compliance_officer, finance_officer, secretary). finance_officer can
+  // submit splits and review withdrawals but not give final approval on
+  // either — that's enforced in the actions themselves, not by "full" here.
+  commissions: {
+    director: "full",
+    veltron_lead: "none",
+    partnerships_officer: "none",
+    finance_officer: "edit",
+    cpo: "own",
+    compliance_officer: "own",
+    secretary: "own",
     staff: "none",
   },
 };

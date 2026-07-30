@@ -20,7 +20,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Eye, X, Paperclip, FileText, Image as ImageFileIcon, File as FileIcon } from "lucide-react";
+import { Eye, X, Paperclip, FileText, Image as ImageFileIcon, File as FileIcon, Maximize2, Minimize2 } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import type { TemplateStyle } from "@/lib/email/template";
 
 type StaffEntry = { id: string; full_name: string; email: string; avatar_url: string | null; staff_id: string | null };
@@ -127,7 +129,12 @@ const TEMPLATE_OPTIONS: { value: TemplateStyle; label: string; description: stri
   { value: "minimal",      label: "Minimal",      description: "Plain text feel, brand accent divider only" },
 ];
 
-// ─── Staff email autocomplete ─────────────────────────────────────────────────
+// ─── Staff email autocomplete (multi-recipient) ───────────────────────────────
+
+function parseEmails(value?: string): string[] {
+  if (!value) return [];
+  return value.split(",").map((s) => s.trim()).filter(Boolean);
+}
 
 function EmailAutocomplete({
   id,
@@ -144,16 +151,21 @@ function EmailAutocomplete({
   defaultValue?: string;
   directory: StaffEntry[];
 }) {
-  const [value, setValue] = useState(defaultValue ?? "");
+  const [emails, setEmails] = useState<string[]>(() => parseEmails(defaultValue));
+  const [inputValue, setInputValue] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const filtered = value.length >= 1
-    ? directory.filter(
-        (s) =>
-          s.full_name.toLowerCase().includes(value.toLowerCase()) ||
-          s.email.toLowerCase().includes(value.toLowerCase()),
-      ).slice(0, 8)
+  const filtered = inputValue.length >= 1
+    ? directory
+        .filter(
+          (s) =>
+            !emails.includes(s.email) &&
+            (s.full_name.toLowerCase().includes(inputValue.toLowerCase()) ||
+              s.email.toLowerCase().includes(inputValue.toLowerCase())),
+        )
+        .slice(0, 8)
     : [];
 
   useEffect(() => {
@@ -166,19 +178,63 @@ function EmailAutocomplete({
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
+  function addEmail(raw: string) {
+    const value = raw.trim().replace(/,+$/, "");
+    if (!value) return;
+    setEmails((prev) => (prev.includes(value) ? prev : [...prev, value]));
+    setInputValue("");
+  }
+
+  function removeEmail(email: string) {
+    setEmails((prev) => prev.filter((e) => e !== email));
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" || e.key === "," || e.key === "Tab") {
+      if (inputValue.trim()) {
+        e.preventDefault();
+        addEmail(inputValue);
+      }
+    } else if (e.key === "Backspace" && !inputValue && emails.length > 0) {
+      setEmails((prev) => prev.slice(0, -1));
+    }
+  }
+
   return (
     <div ref={wrapRef} className="relative space-y-1">
       <Label htmlFor={id}>{label}{required && " *"}</Label>
-      <Input
-        id={id}
-        name={name}
-        type="email"
-        required={required}
-        value={value}
-        autoComplete="off"
-        onChange={(e) => { setValue(e.target.value); setShowSuggestions(true); }}
-        onFocus={() => setShowSuggestions(true)}
-      />
+      <input type="hidden" name={name} value={emails.join(",")} />
+      <div
+        className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-2 py-1.5 focus-within:ring-2 focus-within:ring-ring/40"
+        onClick={() => inputRef.current?.focus()}
+      >
+        {emails.map((email) => (
+          <span key={email} className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
+            <span className="max-w-[14rem] truncate">{email}</span>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); removeEmail(email); }}
+              className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+              aria-label={`Remove ${email}`}
+            >
+              <X className="h-2.5 w-2.5" />
+            </button>
+          </span>
+        ))}
+        <input
+          ref={inputRef}
+          id={id}
+          type="email"
+          autoComplete="off"
+          className="min-w-[120px] flex-1 border-0 bg-transparent text-sm outline-none placeholder:text-text-muted"
+          placeholder={emails.length === 0 ? "name@example.com" : "Add another…"}
+          value={inputValue}
+          onChange={(e) => { setInputValue(e.target.value); setShowSuggestions(true); }}
+          onKeyDown={handleKeyDown}
+          onBlur={() => { if (inputValue.trim()) addEmail(inputValue); }}
+          onFocus={() => setShowSuggestions(true)}
+        />
+      </div>
       {showSuggestions && filtered.length > 0 && (
         <div className="absolute z-50 mt-0.5 w-full rounded-md border border-border bg-card shadow-lg">
           {filtered.map((s) => (
@@ -188,8 +244,9 @@ function EmailAutocomplete({
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/60"
               onMouseDown={(e) => {
                 e.preventDefault();
-                setValue(s.email);
+                addEmail(s.email);
                 setShowSuggestions(false);
+                inputRef.current?.focus();
               }}
             >
               {s.avatar_url ? (
@@ -220,26 +277,63 @@ function PreviewModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60">
-      <div className="relative flex h-[90vh] w-[90vw] max-w-3xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl">
-        <div className="flex items-center justify-between border-b border-border px-5 py-3">
-          <span className="text-sm font-semibold">Email preview</span>
-          <button onClick={onClose} className="rounded p-1 hover:bg-muted/60">
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[90vh] max-h-[90vh] w-[90vw] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+      >
+        <DialogHeader className="flex-row items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <DialogTitle>Email preview</DialogTitle>
+          <Button type="button" variant="outline" size="sm" onClick={onClose} className="gap-1.5">
             <X className="h-4 w-4" />
-          </button>
-        </div>
+            Close
+          </Button>
+        </DialogHeader>
         <iframe
           srcDoc={html}
-          className="flex-1 w-full border-0"
+          className="w-full min-h-0 flex-1 border-0"
+          style={{ WebkitOverflowScrolling: "touch" }}
           title="Email preview"
           sandbox="allow-same-origin"
         />
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 // ─── Main dialog ──────────────────────────────────────────────────────────────
+
+// ─── Local draft autosave (survives accidental close / interruption) ─────────
+
+const DRAFT_KEY = "veltron:compose-draft";
+
+type Draft = { to?: string; cc?: string; bcc?: string; subject?: string; body?: string; template_style?: string };
+
+function readDraft(): Draft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft: Draft) {
+  try {
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // storage unavailable — draft autosave is a convenience, not critical
+  }
+}
+
+function clearDraft() {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function ComposeDialog({
   mailboxes,
@@ -247,21 +341,28 @@ export function ComposeDialog({
   prefill,
   trigger,
   title = "New message",
+  listenGlobalOpen = false,
 }: {
   mailboxes: string[];
   defaultFrom: string;
-  prefill?: { to?: string; subject?: string; body?: string };
+  prefill?: { to?: string; cc?: string; bcc?: string; subject?: string; body?: string };
   trigger?: React.ReactNode;
   title?: string;
+  /** Also open this dialog when a "veltron:open-compose" event fires — used to
+   * wire the mobile FAB (rendered outside the aside) to the main compose instance. */
+  listenGlobalOpen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [state, formAction, pending] = useActionState<FormState, FormData>(sendEmail, undefined);
   const [templateStyle, setTemplateStyle] = useState<TemplateStyle>("standard");
   const [directory, setDirectory] = useState<StaffEntry[]>([]);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [isPreviewing, startPreview] = useTransition();
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [effectivePrefill, setEffectivePrefill] = useState(prefill);
   const formRef = useRef<HTMLFormElement>(null);
+  const lastHandledStateRef = useRef<FormState>(undefined);
 
   // Load staff directory on open
   useEffect(() => {
@@ -269,15 +370,46 @@ export function ComposeDialog({
     getStaffDirectory().then(setDirectory);
   }, [open, directory.length]);
 
-  // Close and reset on successful send
+  // Close and reset on successful send. `state` is compared by reference so
+  // reopening the dialog after a past send (state unchanged, just stale)
+  // doesn't re-trigger the close/toast — only a genuinely new send does.
   useEffect(() => {
-    if (state === undefined && !pending) return;
-    if (!state?.error && !pending && open) {
+    if (state === undefined || pending || state === lastHandledStateRef.current) return;
+    lastHandledStateRef.current = state;
+    if (!state.error && open) {
       setOpen(false);
+      setExpanded(false);
       setAttachedFiles([]);
       formRef.current?.reset();
+      clearDraft();
+      toast.success("Email sent");
     }
   }, [state, pending, open]);
+
+  // Autosave a draft every couple seconds while open, so an interrupted
+  // compose (accidental tab close, crash, etc.) is never lost.
+  useEffect(() => {
+    if (!open) return;
+    const interval = setInterval(() => {
+      const form = formRef.current;
+      if (!form || pending) return;
+      const fd = new FormData(form);
+      const to = (fd.get("to") ?? "").toString();
+      const subject = (fd.get("subject") ?? "").toString();
+      const body = (fd.get("body") ?? "").toString();
+      const hasText = body.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim().length > 0;
+      if (!to && !subject && !hasText) return;
+      writeDraft({
+        to,
+        cc: (fd.get("cc") ?? "").toString(),
+        bcc: (fd.get("bcc") ?? "").toString(),
+        subject,
+        body,
+        template_style: (fd.get("template_style") ?? "standard").toString(),
+      });
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [open, pending]);
 
   function handlePreview() {
     const bodyInput = formRef.current?.elements.namedItem("body") as HTMLInputElement | null;
@@ -288,77 +420,147 @@ export function ComposeDialog({
     });
   }
 
+  function openWithDraft() {
+    if (!prefill) {
+      const draft = readDraft();
+      if (draft) {
+        setEffectivePrefill(draft);
+        if (draft.template_style) setTemplateStyle(draft.template_style as TemplateStyle);
+      } else {
+        setEffectivePrefill(prefill);
+      }
+    } else {
+      setEffectivePrefill(prefill);
+    }
+    setOpen(true);
+  }
+
+  // Lets the mobile compose FAB (rendered outside the aside, so it can't hold
+  // a DialogTrigger for this instance) open the same dialog.
+  useEffect(() => {
+    if (!listenGlobalOpen) return;
+    function handler() {
+      openWithDraft();
+    }
+    window.addEventListener("veltron:open-compose", handler);
+    return () => window.removeEventListener("veltron:open-compose", handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listenGlobalOpen]);
+
   return (
     <>
       {previewHtml && <PreviewModal html={previewHtml} onClose={() => setPreviewHtml(null)} />}
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (next) openWithDraft();
+          else setOpen(false);
+        }}
+      >
         <DialogTrigger asChild>{trigger ?? <Button>Compose</Button>}</DialogTrigger>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
+        <DialogContent
+          showCloseButton={false}
+          onInteractOutside={(e) => e.preventDefault()}
+          overlayClassName={expanded ? undefined : "bg-transparent pointer-events-none"}
+          className={cn(
+            "flex h-[100dvh] max-h-[100dvh] flex-col gap-0 p-0",
+            "max-w-full rounded-none",
+            // Desktop: a Gmail-style floating panel anchored bottom-right —
+            // non-blocking (see overlayClassName above) so the inbox behind it
+            // stays clickable, matching Gmail's non-modal compose behavior.
+            "sm:fixed sm:inset-auto sm:top-auto sm:left-auto sm:right-6 sm:bottom-0 sm:h-auto sm:max-h-[calc(100vh-3rem)] sm:w-[440px] sm:max-w-[440px] sm:translate-x-0 sm:translate-y-0 sm:rounded-t-xl sm:rounded-b-none sm:shadow-2xl",
+            // Expanded: a real centered modal, like Gmail's maximized compose.
+            expanded &&
+              "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:right-auto sm:bottom-auto sm:h-[80vh] sm:max-h-[80vh] sm:w-[760px] sm:max-w-[760px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl",
+          )}
+        >
+          <DialogHeader className="flex-row items-center justify-between gap-2 border-b border-border px-4 py-3">
             <DialogTitle>{title}</DialogTitle>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="hidden rounded p-1.5 text-text-muted hover:bg-muted/60 sm:block"
+                aria-label={expanded ? "Collapse" : "Expand"}
+                title={expanded ? "Collapse" : "Expand"}
+              >
+                {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded p-1.5 text-text-muted hover:bg-muted/60"
+                aria-label="Close"
+                title="Close — your draft is saved automatically"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </DialogHeader>
-          <form ref={formRef} action={formAction} className="space-y-3">
-            {mailboxes.length > 1 ? (
+          <form ref={formRef} action={formAction} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+              {mailboxes.length > 1 ? (
+                <div className="space-y-1">
+                  <Label htmlFor="from">From</Label>
+                  <Select name="from" defaultValue={defaultFrom}>
+                    <SelectTrigger id="from"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {mailboxes.map((m) => (
+                        <SelectItem key={m} value={m}>{m}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <input type="hidden" name="from" value={defaultFrom} />
+              )}
+
+              <EmailAutocomplete id="to" name="to" label="To" required defaultValue={effectivePrefill?.to} directory={directory} />
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <EmailAutocomplete id="cc" name="cc" label="Cc" defaultValue={effectivePrefill?.cc} directory={directory} />
+                <EmailAutocomplete id="bcc" name="bcc" label="Bcc" defaultValue={effectivePrefill?.bcc} directory={directory} />
+              </div>
+
               <div className="space-y-1">
-                <Label htmlFor="from">From</Label>
-                <Select name="from" defaultValue={defaultFrom}>
-                  <SelectTrigger id="from"><SelectValue /></SelectTrigger>
+                <Label htmlFor="subject">Subject *</Label>
+                <Input id="subject" name="subject" required defaultValue={effectivePrefill?.subject ?? ""} />
+              </div>
+
+              <div className="space-y-1">
+                <Label>Message *</Label>
+                <RichTextEditor name="body" defaultValue={effectivePrefill?.body ?? ""} placeholder="Write your message…" expanded={expanded} />
+              </div>
+
+              <AttachmentsField files={attachedFiles} onChange={setAttachedFiles} />
+
+              {/* Template selector */}
+              <div className="space-y-1">
+                <Label htmlFor="template_style">Email template</Label>
+                <Select
+                  name="template_style"
+                  value={templateStyle}
+                  onValueChange={(v) => setTemplateStyle(v as TemplateStyle)}
+                >
+                  <SelectTrigger id="template_style"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {mailboxes.map((m) => (
-                      <SelectItem key={m} value={m}>{m}</SelectItem>
+                    {TEMPLATE_OPTIONS.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>
+                        <span className="font-medium">{t.label}</span>
+                        <span className="ml-2 text-xs text-text-muted">{t.description}</span>
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-text-muted">
+                  External emails always include the branded company footer. Internal staff emails use a simple signature.
+                </p>
               </div>
-            ) : (
-              <input type="hidden" name="from" value={defaultFrom} />
-            )}
 
-            <EmailAutocomplete id="to" name="to" label="To" required defaultValue={prefill?.to} directory={directory} />
-
-            <div className="grid grid-cols-2 gap-3">
-              <EmailAutocomplete id="cc" name="cc" label="Cc" directory={directory} />
-              <EmailAutocomplete id="bcc" name="bcc" label="Bcc" directory={directory} />
+              {state?.error && <p className="text-sm text-danger">{state.error}</p>}
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="subject">Subject *</Label>
-              <Input id="subject" name="subject" required defaultValue={prefill?.subject ?? ""} />
-            </div>
-
-            <div className="space-y-1">
-              <Label>Message *</Label>
-              <RichTextEditor name="body" defaultValue={prefill?.body ?? ""} placeholder="Write your message…" />
-            </div>
-
-            <AttachmentsField files={attachedFiles} onChange={setAttachedFiles} />
-
-            {/* Template selector */}
-            <div className="space-y-1">
-              <Label htmlFor="template_style">Email template</Label>
-              <Select
-                name="template_style"
-                value={templateStyle}
-                onValueChange={(v) => setTemplateStyle(v as TemplateStyle)}
-              >
-                <SelectTrigger id="template_style"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {TEMPLATE_OPTIONS.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
-                      <span className="font-medium">{t.label}</span>
-                      <span className="ml-2 text-xs text-text-muted">{t.description}</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-text-muted">
-                External emails always include the branded company footer. Internal staff emails use a simple signature.
-              </p>
-            </div>
-
-            {state?.error && <p className="text-sm text-danger">{state.error}</p>}
-
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2 border-t border-border bg-muted/30 px-4 py-3">
               <Button type="button" variant="outline" onClick={handlePreview} disabled={isPreviewing} className="gap-1.5">
                 <Eye className="h-4 w-4" />
                 {isPreviewing ? "Loading…" : "Preview"}

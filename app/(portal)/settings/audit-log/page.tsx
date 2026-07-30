@@ -4,9 +4,11 @@ import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { hasAccess } from "@/lib/permissions";
 import { EmptyState } from "@/components/dashboard/EmptyState";
-import { ExportCsvButton } from "@/components/shared/ExportCsvButton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { AuditLogTable } from "./AuditLogTable";
+import { AuditLogExportButtons } from "./AuditLogExportButtons";
+import type { ActivityEntryWithActor } from "@/components/shared/ActivityDetail";
 import type { AuditLogEntry } from "@/types";
 
 const PAGE_SIZE = 50;
@@ -56,14 +58,10 @@ export default async function AuditLogPage({
   const actorNameById = new Map([...(staffActors ?? []), ...(partnerActors ?? [])].map((a) => [a.id, a.full_name]));
   const partnerActorIds = new Set((partnerActors ?? []).map((a) => a.id));
 
-  const csvRows = rows.map((r) => ({
-    timestamp: r.created_at,
-    actor: r.actor_id ? actorNameById.get(r.actor_id) ?? r.actor_id : "System",
-    action: r.action,
-    resource_type: r.resource_type,
-    resource_name: r.resource_name ?? "",
-    old_value: r.old_value ? JSON.stringify(r.old_value) : "",
-    new_value: r.new_value ? JSON.stringify(r.new_value) : "",
+  const tableRows: ActivityEntryWithActor[] = rows.map((r) => ({
+    ...r,
+    actorName: r.actor_id ? (actorNameById.get(r.actor_id) ?? r.actor_id) : "System",
+    isPartner: r.actor_id ? partnerActorIds.has(r.actor_id) : false,
   }));
 
   return (
@@ -73,7 +71,10 @@ export default async function AuditLogPage({
           <h1 className="font-heading text-2xl font-semibold">Audit Log</h1>
           <p className="text-sm text-text-muted">{count ?? 0} entries total</p>
         </div>
-        <ExportCsvButton filename="veltron-audit-log-page.csv" rows={csvRows} />
+        <AuditLogExportButtons
+          filters={{ resource_type, from, to }}
+          hasActiveFilters={Boolean(resource_type || from || to)}
+        />
       </div>
 
       <form className="flex flex-wrap gap-2" method="get">
@@ -88,37 +89,7 @@ export default async function AuditLogPage({
       {rows.length === 0 ? (
         <EmptyState message="No activity has been logged yet." />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-text-muted">
-              <tr>
-                <th className="px-4 py-2 font-medium">Timestamp</th>
-                <th className="px-4 py-2 font-medium">Actor</th>
-                <th className="px-4 py-2 font-medium">Action</th>
-                <th className="px-4 py-2 font-medium">Resource</th>
-                <th className="px-4 py-2 font-medium">Name</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((entry) => (
-                <tr key={entry.id} className="border-t border-border">
-                  <td className="px-4 py-2 text-text-muted">
-                    {new Date(entry.created_at).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-2">
-                    {entry.actor_id ? actorNameById.get(entry.actor_id) ?? "—" : "System"}
-                    {entry.actor_id && partnerActorIds.has(entry.actor_id) && (
-                      <span className="ml-1 text-xs text-text-muted">(Partner)</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 capitalize">{entry.action.replace("_", " ")}</td>
-                  <td className="px-4 py-2 text-text-muted">{entry.resource_type}</td>
-                  <td className="px-4 py-2">{entry.resource_name ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AuditLogTable rows={tableRows} />
       )}
 
       {totalPages > 1 && (

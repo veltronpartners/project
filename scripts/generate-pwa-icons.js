@@ -104,6 +104,12 @@ async function main() {
   fs.writeFileSync(path.join(__dirname, '..', 'app', 'apple-icon.png'), appleTouchIcon);
   console.log('wrote app/apple-icon.png');
 
+  // Transparent, tightly-cropped mark for inline UI use (headers, sidebars) —
+  // the icon-*.png variants above all have solid backgrounds baked in for
+  // home-screen icon requirements, which looks wrong inline on a colored bar.
+  fs.writeFileSync(path.join(__dirname, '..', 'public', 'veltron-mark.png'), markBuffer);
+  console.log('wrote public/veltron-mark.png');
+
   console.log('Done.');
 }
 

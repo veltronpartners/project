@@ -54,8 +54,8 @@ export default async function HrCompliancePage() {
         {itemRows.length === 0 ? (
           <EmptyState message="No compliance items tracked yet." />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full text-sm">
+          <div className="overflow-x-hidden lg:overflow-x-auto rounded-md border border-border">
+            <table className="w-full table-fixed text-sm lg:table-auto">
               <thead className="bg-muted/40 text-left text-text-muted">
                 <tr>
                   <th className="px-4 py-2 font-medium">Staff</th>
@@ -93,8 +93,8 @@ export default async function HrCompliancePage() {
         {policyRows.length === 0 ? (
           <EmptyState message="No published policies in the Knowledge Base yet." />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full text-sm">
+          <div className="overflow-x-hidden lg:overflow-x-auto rounded-md border border-border">
+            <table className="w-full table-fixed text-sm lg:table-auto">
               <thead className="bg-muted/40 text-left text-text-muted">
                 <tr>
                   <th className="px-4 py-2 font-medium">Staff</th>

@@ -11,13 +11,16 @@ export function AnnouncementBanner({
 }) {
   return (
     <div
-      className={cn("rounded-md border px-4 py-3", {
-        "border-danger/30 bg-danger/10": priority === "urgent",
-        "border-veltron-gold/30 bg-accent": priority === "normal",
-        "border-border bg-muted/40": priority === "info",
-      })}
+      className={cn(
+        "rounded-2xl border-l-4 px-4 py-3.5 shadow-sm lg:rounded-md lg:border lg:border-l lg:py-3 lg:shadow-none",
+        {
+          "border-danger bg-danger/10 lg:border-danger/30": priority === "urgent",
+          "border-veltron-gold bg-accent lg:border-veltron-gold/30": priority === "normal",
+          "border-border bg-muted/40": priority === "info",
+        },
+      )}
     >
-      <div className="text-sm font-semibold text-foreground">{title}</div>
+      <div className="text-sm font-bold text-foreground lg:font-semibold">{title}</div>
       <p className="mt-0.5 text-sm text-text-muted">{body}</p>
     </div>
   );

@@ -17,11 +17,12 @@ export const getCurrentStaffUser = cache(async (): Promise<User> => {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: staffRow } = await supabase
-    .from("users")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
+  // Neither query depends on the other's result (both only need user.id),
+  // so run them concurrently instead of paying two sequential round trips.
+  const [{ data: staffRow }, { data: profile }] = await Promise.all([
+    supabase.from("users").select("*").eq("id", user.id).maybeSingle(),
+    supabase.from("staff_profiles").select("onboarding_complete").eq("user_id", user.id).maybeSingle(),
+  ]);
 
   if (!staffRow) redirect("/partner/dashboard");
 
@@ -29,11 +30,6 @@ export const getCurrentStaffUser = cache(async (): Promise<User> => {
   // post-backfill, but a missing row is data we don't understand, not
   // evidence onboarding is incomplete. Locking someone out of their own
   // portal is a worse failure mode than missing this gate.
-  const { data: profile } = await supabase
-    .from("staff_profiles")
-    .select("onboarding_complete")
-    .eq("user_id", user.id)
-    .maybeSingle();
   if (profile && profile.onboarding_complete === false) {
     redirect("/onboarding-pending");
   }

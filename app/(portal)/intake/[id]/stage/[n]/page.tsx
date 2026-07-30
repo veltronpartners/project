@@ -8,9 +8,11 @@ import { NotesForm } from "@/components/intake/NotesForm";
 import { SignOffForm } from "@/components/intake/SignOffForm";
 import { FinalDecisionForm } from "@/components/intake/FinalDecisionForm";
 import { StageSixActions } from "@/components/intake/StageSixActions";
+import { DiligenceScorecard } from "@/components/intake/DiligenceScorecard";
 import { EmptyState } from "@/components/dashboard/EmptyState";
+import { healthScoreBand } from "@/lib/vcore";
 import { cn } from "@/lib/utils";
-import type { Engagement, EngagementChecklistItem, EngagementNote, EngagementSignoff } from "@/types";
+import type { Engagement, EngagementChecklistItem, EngagementDiligenceDomain, EngagementNote, EngagementSignoff } from "@/types";
 
 const STAGE_INFO: Record<number, { title: string; description: string }> = {
   1: { title: "Initial Screening", description: "Confirm source, fit, and assign an officer and lead." },
@@ -53,7 +55,7 @@ export default async function IntakeStagePage({
     );
   }
 
-  const [{ data: items }, { data: notes }, { data: signoff }, { data: team }] = await Promise.all([
+  const [{ data: items }, { data: notes }, { data: signoff }, { data: team }, { data: diligenceDomains }] = await Promise.all([
     supabase
       .from("engagement_checklist_items")
       .select("*")
@@ -73,10 +75,14 @@ export default async function IntakeStagePage({
       .eq("stage", stage)
       .maybeSingle(),
     supabase.from("users").select("id, full_name").order("full_name"),
+    stage === 3
+      ? supabase.from("engagement_diligence_domains").select("*").eq("engagement_id", id)
+      : Promise.resolve({ data: [] as EngagementDiligenceDomain[] }),
   ]);
 
   const editable = canEdit(user.role, "intake") && stage === engagement.current_stage;
   const isPastStage = stage < engagement.current_stage || Boolean(signoff);
+  const canScoreDiligence = (user.role === "director" || user.role === "compliance_officer") && stage === engagement.current_stage;
 
   return (
     <div className="space-y-6">
@@ -97,6 +103,15 @@ export default async function IntakeStagePage({
           <EmptyState message="No checklist items for this stage." />
         )}
       </div>
+
+      {stage === 3 && (
+        <DiligenceScorecard
+          engagementId={id}
+          domains={(diligenceDomains ?? []) as EngagementDiligenceDomain[]}
+          diligenceRating={engagement.diligence_rating}
+          readOnly={!canScoreDiligence}
+        />
+      )}
 
       <section className="space-y-3">
         <h3 className="font-heading text-sm font-semibold">Officer notes &amp; comments</h3>
@@ -148,7 +163,14 @@ function IntakeStageHeader({ engagement, stage }: { engagement: Engagement; stag
             ← Back to Engagement Intake
           </Link>
           <p className="text-sm text-text-muted font-mono">{engagement.ref_number}</p>
-          <h1 className="font-heading text-2xl font-semibold">{engagement.company_name}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-heading text-2xl font-semibold">{engagement.company_name}</h1>
+            {engagement.health_score !== null && (
+              <span className="rounded-full bg-veltron-gold-muted px-2.5 py-0.5 text-xs font-semibold text-veltron-charcoal">
+                {engagement.health_score} — {healthScoreBand(engagement.health_score)}
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex gap-2">
           <Link

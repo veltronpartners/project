@@ -94,8 +94,8 @@ export default async function MeetingsListPage({
 
 function MeetingTable({ rows }: { rows: Meeting[] }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full text-sm">
+    <div className="overflow-x-hidden lg:overflow-x-auto rounded-md border border-border">
+      <table className="w-full table-fixed text-sm lg:table-auto">
         <thead className="bg-muted/40 text-left text-text-muted">
           <tr>
             <th className="px-4 py-2 font-medium">Title</th>

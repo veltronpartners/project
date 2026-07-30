@@ -1,36 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  LayoutDashboard,
-  Briefcase,
-  ClipboardList,
-  ScrollText,
-  FolderKanban,
-  Users,
-  CalendarDays,
-  PenSquare,
-  UserCog,
-  Wallet,
-  ShieldCheck,
-  FolderLock,
-  BookOpen,
-  Megaphone,
-  Mail,
-  BarChart3,
-  CheckSquare,
-  Settings,
-  PanelLeftClose,
-  PanelLeftOpen,
-  MessageCircle,
-  ClipboardEdit,
-  Menu,
-  HelpCircle,
-  UserPlus,
-} from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { Role } from "@/types";
-import { hasAccess, type Module } from "@/lib/permissions";
+import { hasAccess } from "@/lib/permissions";
+import { NAV_ITEMS, NAV_GROUPS, UNGROUPED_NAV_HREFS } from "@/lib/nav-items";
+import { NAV_TILE_COLORS } from "@/lib/nav-colors";
 import { VeltronMark } from "@/components/shared/VeltronLogo";
 import { useNotifications } from "@/components/shared/NotificationsProvider";
 import { useEmailUnread } from "@/components/email/EmailUnreadProvider";
@@ -40,41 +17,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS: { label: string; href: string; icon: typeof LayoutDashboard; module: Module }[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, module: "dashboard" },
-  { label: "Portfolio", href: "/portfolio", icon: Briefcase, module: "portfolio" },
-  { label: "Engagement Intake", href: "/intake", icon: ClipboardList, module: "intake" },
-  { label: "Decision Log", href: "/decisions", icon: ScrollText, module: "decisions" },
-  { label: "Projects", href: "/projects", icon: FolderKanban, module: "projects" },
-  { label: "Contacts", href: "/contacts", icon: Users, module: "contacts" },
-  { label: "Calendar & Meetings", href: "/calendar", icon: CalendarDays, module: "calendar" },
-  { label: "Chat", href: "/chat", icon: MessageCircle, module: "dashboard" },
-  { label: "Signatures & Contracts", href: "/signatures", icon: PenSquare, module: "compliance" },
-  { label: "Forms", href: "/forms", icon: ClipboardEdit, module: "forms" },
-  { label: "HR", href: "/hr", icon: UserCog, module: "hr" },
-  { label: "Recruitment", href: "/recruitment", icon: UserPlus, module: "recruitment" },
-  { label: "Finance", href: "/finance", icon: Wallet, module: "finance" },
-  { label: "Compliance", href: "/compliance", icon: ShieldCheck, module: "compliance" },
-  { label: "Document Vault", href: "/documents", icon: FolderLock, module: "documents" },
-  { label: "Knowledge Base", href: "/kb", icon: BookOpen, module: "kb" },
-  { label: "Announcements", href: "/announcements", icon: Megaphone, module: "announcements" },
-  { label: "Email", href: "/email", icon: Mail, module: "dashboard" },
-  { label: "Reports", href: "/reports", icon: BarChart3, module: "reports" },
-  { label: "Approvals", href: "/approvals", icon: CheckSquare, module: "admin" },
-  { label: "Settings", href: "/settings", icon: Settings, module: "admin" },
-  { label: "Manual", href: "/manual", icon: HelpCircle, module: "dashboard" },
-];
-
 const STORAGE_KEY = "veltron-sidebar-collapsed";
+
+type NavItem = (typeof NAV_ITEMS)[number];
 
 export function Sidebar({ role }: { role: Role }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -82,6 +29,7 @@ export function Sidebar({ role }: { role: Role }) {
   const { navBadges } = useNotifications();
   const { total: emailUnread } = useEmailUnread();
   const badges = emailUnread > 0 ? { ...navBadges, "/email": emailUnread } : navBadges;
+  const pathname = usePathname();
 
   useEffect(() => {
     setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
@@ -95,11 +43,39 @@ export function Sidebar({ role }: { role: Role }) {
   }
 
   const items = NAV_ITEMS.filter((item) => hasAccess(role, item.module));
+  const itemByHref = new Map(items.map((item) => [item.href, item]));
+
+  const ungrouped = UNGROUPED_NAV_HREFS.map((href) => itemByHref.get(href)).filter((i): i is NavItem => Boolean(i));
+  const groups = NAV_GROUPS.map((g) => ({
+    label: g.label,
+    items: g.hrefs.map((href) => itemByHref.get(href)).filter((i): i is NavItem => Boolean(i)),
+  })).filter((g) => g.items.length > 0);
+
+  // The group containing the current page starts open; the rest stay
+  // collapsed until clicked — that's the whole point of grouping them.
+  const activeGroupLabel = useMemo(
+    () => groups.find((g) => g.items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/")))?.label,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pathname],
+  );
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (activeGroupLabel) setOpenGroups((prev) => new Set(prev).add(activeGroupLabel));
+  }, [activeGroupLabel]);
+
+  function toggleGroup(label: string) {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  }
 
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-screen flex-col bg-sidebar text-sidebar-foreground transition-all duration-200 md:flex",
+        "sticky top-0 hidden h-screen flex-col bg-sidebar text-sidebar-foreground transition-all duration-200 lg:flex",
         collapsed ? "w-16" : "w-[260px]",
         !mounted && "duration-0",
       )}
@@ -112,72 +88,51 @@ export function Sidebar({ role }: { role: Role }) {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {items.map(({ label, href, icon: Icon }) => {
-          const badgeCount = badges[href] ?? 0;
-          const isChat = href === "/chat";
-          return collapsed ? (
-            <Tooltip key={href} delayDuration={200}>
-              <TooltipTrigger asChild>
-                {isChat ? (
+        {ungrouped.map((item) => (
+          <NavItemLink key={item.href} item={item} badgeCount={badges[item.href] ?? 0} collapsed={collapsed} active={pathname === item.href} />
+        ))}
+
+        {groups.length > 0 && (
+          <div className={cn("my-2 border-t border-sidebar-border", collapsed && "mx-1")} />
+        )}
+
+        {collapsed
+          ? groups.flatMap((g) => g.items).map((item) => (
+              <NavItemLink key={item.href} item={item} badgeCount={badges[item.href] ?? 0} collapsed active={pathname === item.href} />
+            ))
+          : groups.map((group) => {
+              const open = openGroups.has(group.label);
+              const groupBadgeTotal = group.items.reduce((sum, i) => sum + (badges[i.href] ?? 0), 0);
+              return (
+                <div key={group.label}>
                   <button
                     type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent("veltron:open-chat"))}
-                    className="relative flex w-full items-center justify-center rounded-md px-3 py-2 text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    onClick={() => toggleGroup(group.label)}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                   >
-                    <Icon className="h-4 w-4" />
-                    {badgeCount > 0 && (
-                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
-                        {badgeCount > 9 ? "9+" : badgeCount}
+                    <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-200", !open && "-rotate-90")} />
+                    <span className="flex-1">{group.label}</span>
+                    {!open && groupBadgeTotal > 0 && (
+                      <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white">
+                        {groupBadgeTotal > 9 ? "9+" : groupBadgeTotal}
                       </span>
                     )}
                   </button>
-                ) : (
-                  <Link
-                    href={href}
-                    className="relative flex items-center justify-center rounded-md px-3 py-2 text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                  >
-                    <Icon className="h-4 w-4" />
-                    {badgeCount > 0 && (
-                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
-                        {badgeCount > 9 ? "9+" : badgeCount}
-                      </span>
+                  <div
+                    className={cn(
+                      "grid overflow-hidden transition-all duration-200 ease-out",
+                      open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
                     )}
-                  </Link>
-                )}
-              </TooltipTrigger>
-              <TooltipContent side="right">{label}{badgeCount > 0 ? ` (${badgeCount})` : ""}</TooltipContent>
-            </Tooltip>
-          ) : isChat ? (
-            <button
-              key={href}
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("veltron:open-chat"))}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="flex-1">{label}</span>
-              {badgeCount > 0 && (
-                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
-                  {badgeCount > 99 ? "99+" : badgeCount}
-                </span>
-              )}
-            </button>
-          ) : (
-            <Link
-              key={href}
-              href={href}
-              className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="flex-1">{label}</span>
-              {badgeCount > 0 && (
-                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
-                  {badgeCount > 99 ? "99+" : badgeCount}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+                  >
+                    <div className="min-h-0 space-y-1 pl-1 pt-0.5">
+                      {group.items.map((item) => (
+                        <NavItemLink key={item.href} item={item} badgeCount={badges[item.href] ?? 0} collapsed={false} active={pathname === item.href} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
       </nav>
 
       <div className="border-t border-sidebar-border p-3">
@@ -195,70 +150,71 @@ export function Sidebar({ role }: { role: Role }) {
   );
 }
 
-export function MobileNav({ role }: { role: Role }) {
-  const [open, setOpen] = useState(false);
-  const { navBadges } = useNotifications();
-  const { total: emailUnread } = useEmailUnread();
-  const badges = emailUnread > 0 ? { ...navBadges, "/email": emailUnread } : navBadges;
-  const items = NAV_ITEMS.filter((item) => hasAccess(role, item.module));
+function NavItemLink({
+  item,
+  badgeCount,
+  collapsed,
+  active,
+}: {
+  item: NavItem;
+  badgeCount: number;
+  collapsed: boolean;
+  active: boolean;
+}) {
+  const { label, href, icon: Icon, color } = item;
+  const isChat = href === "/chat";
+  const iconBadge = (
+    <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105", NAV_TILE_COLORS[color] ?? NAV_TILE_COLORS.gold)}>
+      <Icon className="h-4 w-4" />
+    </span>
+  );
+
+  const content = collapsed ? (
+    <div className="relative">
+      {iconBadge}
+      {badgeCount > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
+          {badgeCount > 9 ? "9+" : badgeCount}
+        </span>
+      )}
+    </div>
+  ) : (
+    <>
+      {iconBadge}
+      <span className="flex-1 truncate">{label}</span>
+      {badgeCount > 0 && (
+        <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+          {badgeCount > 99 ? "99+" : badgeCount}
+        </span>
+      )}
+    </>
+  );
+
+  const className = cn(
+    "group relative flex items-center rounded-md text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+    collapsed ? "justify-center px-3 py-2" : "gap-3 px-3 py-2",
+    active && !collapsed && "bg-sidebar-accent text-sidebar-accent-foreground",
+  );
+
+  const inner = isChat ? (
+    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("veltron:open-chat"))} className={cn("w-full text-left", className)}>
+      {content}
+    </button>
+  ) : (
+    <Link href={href} className={className}>
+      {content}
+    </Link>
+  );
+
+  if (!collapsed) return inner;
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open navigation">
-          <Menu className="h-5 w-5" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="left" className="w-[260px] bg-sidebar p-0 text-sidebar-foreground">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2 text-left">
-            <VeltronMark className="h-7 w-8 shrink-0" />
-            <span className="font-display text-lg font-bold">Veltron</span>
-          </SheetTitle>
-        </SheetHeader>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-          {items.map(({ label, href, icon: Icon }) => {
-            const badgeCount = badges[href] ?? 0;
-            if (href === "/chat") {
-              return (
-                <button
-                  key={href}
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    window.dispatchEvent(new CustomEvent("veltron:open-chat"));
-                  }}
-                  className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="flex-1">{label}</span>
-                  {badgeCount > 0 && (
-                    <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
-                      {badgeCount > 99 ? "99+" : badgeCount}
-                    </span>
-                  )}
-                </button>
-              );
-            }
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="flex-1">{label}</span>
-                {badgeCount > 0 && (
-                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
-                    {badgeCount > 99 ? "99+" : badgeCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-      </SheetContent>
-    </Sheet>
+    <Tooltip delayDuration={200}>
+      <TooltipTrigger asChild>{inner}</TooltipTrigger>
+      <TooltipContent side="right">
+        {label}
+        {badgeCount > 0 ? ` (${badgeCount})` : ""}
+      </TooltipContent>
+    </Tooltip>
   );
 }

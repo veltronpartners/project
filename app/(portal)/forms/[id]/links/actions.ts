@@ -10,6 +10,8 @@ import { canEdit } from "@/lib/permissions";
 import { generateLinkToken } from "@/lib/leads/link-flow";
 import { decrypt } from "@/lib/encryption";
 import { sendMail } from "@/lib/mail/smtp";
+import { getCompanyBranding } from "@/lib/branding";
+import { buildBrandedEmailHtml } from "@/lib/email/template";
 
 export type FormState = { error?: string; success?: string; linkId?: string } | undefined;
 export type SendEmailState = { error?: string; success?: boolean } | undefined;
@@ -21,7 +23,8 @@ const generateSchema = z.object({
   recipient_email: z.string().email().optional().or(z.literal("")),
   expires_in_days: z.coerce.number().int().min(1).max(90),
   fee_mandatory: z.literal("1").optional(),
-  company_size: z.enum(["small", "medium", "large"]).optional(),
+  company_size: z.enum(["small", "medium", "large", "custom"]).optional(),
+  custom_amount_naira: z.coerce.number().positive().optional(),
 });
 
 export async function generateFormLink(formId: string, _prevState: FormState, formData: FormData): Promise<FormState> {
@@ -35,6 +38,11 @@ export async function generateFormLink(formId: string, _prevState: FormState, fo
   const expiresAt = new Date(Date.now() + parsed.data.expires_in_days * 24 * 60 * 60 * 1000);
   const feeMandatory = parsed.data.fee_mandatory === "1";
   const companySize = feeMandatory ? (parsed.data.company_size ?? "medium") : null;
+  if (feeMandatory && companySize === "custom" && !parsed.data.custom_amount_naira) {
+    return { error: "Enter the custom amount for this company." };
+  }
+  const customFeeKobo =
+    feeMandatory && companySize === "custom" ? Math.round(parsed.data.custom_amount_naira! * 100) : null;
 
   const supabase = await createClient();
   const { data: inserted, error } = await supabase
@@ -48,6 +56,7 @@ export async function generateFormLink(formId: string, _prevState: FormState, fo
       expires_at: expiresAt.toISOString(),
       fee_mandatory: feeMandatory,
       company_size: companySize,
+      custom_fee_kobo: customFeeKobo,
     })
     .select("id")
     .single();
@@ -108,16 +117,16 @@ export async function sendFormLinkEmail(linkId: string, formId: string, origin: 
 
   const url = `${origin}/respond/${link.token}`;
   const greeting = link.recipient_name ? `Hi ${link.recipient_name},` : "Hi,";
-  const html = `
-    <div style="font-family: sans-serif; font-size: 14px; line-height: 1.6;">
-      <p>${greeting}</p>
-      <p>Thanks for your interest in partnering with Veltron Partners. Please take a few minutes to complete
-      "${form.title}" so we can learn more about what you're looking for:</p>
-      <p><a href="${url}" style="color:#9a7b2f;">${url}</a></p>
-      <p>This link expires on ${new Date(link.expires_at).toLocaleDateString()}.</p>
-      <p>Best,<br/>${user.full_name}<br/>Veltron Partners</p>
-    </div>
+  const bodyHtml = `
+    <p>${greeting}</p>
+    <p>Thanks for your interest in partnering with Veltron Partners. Please take a few minutes to complete
+    "${form.title}" so we can learn more about what you're looking for:</p>
+    <p><a href="${url}">${url}</a></p>
+    <p>This link expires on ${new Date(link.expires_at).toLocaleDateString()}.</p>
+    <p>Best,<br/>${user.full_name}<br/>Veltron Partners</p>
   `;
+  const branding = await getCompanyBranding();
+  const html = buildBrandedEmailHtml(branding, { body: bodyHtml, isHtml: true }, "standard");
 
   const result = await sendMail(creds, {
     to: link.recipient_email,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -253,10 +253,12 @@ export function RichTextEditor({
   name,
   defaultValue = "",
   placeholder = "Write your message…",
+  expanded = false,
 }: {
   name: string;
   defaultValue?: string;
   placeholder?: string;
+  expanded?: boolean;
 }) {
   const [html, setHtml] = useState(defaultValue);
 
@@ -276,10 +278,23 @@ export function RichTextEditor({
     onUpdate: ({ editor }) => setHtml(editor.getHTML()),
     editorProps: {
       attributes: {
-        class: "tiptap prose prose-sm max-w-none focus:outline-none min-h-[180px] px-3 py-2",
+        class: cn("tiptap prose prose-sm max-w-none focus:outline-none px-3 py-2", expanded ? "min-h-[420px]" : "min-h-[180px]"),
       },
     },
   });
+
+  // editorProps.attributes are only read at editor creation — push class
+  // updates through explicitly when the expand toggle changes.
+  useEffect(() => {
+    if (!editor) return;
+    editor.setOptions({
+      editorProps: {
+        attributes: {
+          class: cn("tiptap prose prose-sm max-w-none focus:outline-none px-3 py-2", expanded ? "min-h-[420px]" : "min-h-[180px]"),
+        },
+      },
+    });
+  }, [editor, expanded]);
 
   return (
     <div className="overflow-hidden rounded-md border border-input bg-background">

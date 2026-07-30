@@ -37,6 +37,13 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Claude Code local settings — permission-allowlist entries have recorded
+# literal tokens/secrets from past commands; never commit this directory.
+.claude/
+
+# large binaries staged for external hosting (exceed GitHub's 100MB limit)
+/public/downloads/
+
 # supabase
 supabase/.temp/
 

@@ -169,6 +169,13 @@
   }
   html {
     @apply font-sans;
+    /* Removes the ~300ms tap delay mobile browsers use to detect
+       double-tap-to-zoom — without this, every tap feels laggy. */
+    touch-action: manipulation;
+  }
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -180,6 +187,21 @@
   main {
     padding: 0 !important;
   }
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-tile-in {
+  animation: tile-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 /* Rich-text email editor (Tiptap) placeholder text */

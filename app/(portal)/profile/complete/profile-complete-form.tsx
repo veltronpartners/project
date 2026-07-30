@@ -30,7 +30,7 @@ export function ProfileCompleteForm({ currentPhone }: { currentPhone: string }) 
               name="username"
               required
               placeholder="e.g. michael.o"
-              pattern="[a-zA-Z0-9._-]+"
+              pattern="[a-zA-Z0-9._\\-]+"
               title="Letters, numbers, dots, hyphens, underscores only"
             />
             <p className="text-xs text-text-muted">Visible to other staff. No spaces, no special characters.</p>

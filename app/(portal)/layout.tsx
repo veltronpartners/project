@@ -2,10 +2,15 @@ import { getCurrentStaffUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { MobileHeader } from "@/components/layout/MobileHeader";
+import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { ChatPresenceProvider } from "@/components/chat/ChatPresenceProvider";
 import { NotificationsProvider } from "@/components/shared/NotificationsProvider";
 import { FloatingChatWidget } from "@/components/chat/FloatingChatWidget";
+import { FloatingAnnouncements } from "@/components/dashboard/FloatingAnnouncements";
 import { EmailUnreadProvider } from "@/components/email/EmailUnreadProvider";
+import { PushNotificationPrompt } from "@/components/shared/PushNotificationPrompt";
+import { safe, type DashboardAnnouncement } from "@/lib/dashboard-helpers";
 import type { Notification } from "@/types";
 
 export default async function PortalLayout({
@@ -15,6 +20,11 @@ export default async function PortalLayout({
 }) {
   const user = await getCurrentStaffUser();
   const supabase = await createClient();
+
+  const announcements = await safe<DashboardAnnouncement[]>(
+    supabase.from("announcements").select("id, title, body, priority").order("created_at", { ascending: false }).limit(3),
+    [],
+  );
 
   const { data: notifications } = await supabase
     .from("notifications")
@@ -69,12 +79,16 @@ export default async function PortalLayout({
             <Sidebar role={user.role} />
             <div className="flex flex-1 flex-col">
               <Topbar user={user} />
-              <main className="flex-1 p-6">
+              <MobileHeader />
+              <main className="flex-1 p-4 pb-24 lg:p-6 lg:pb-6">
                 <div className="mx-auto max-w-[1280px]">{children}</div>
               </main>
             </div>
           </div>
+          <MobileTabBar />
           <FloatingChatWidget userId={user.id} />
+          <FloatingAnnouncements announcements={announcements} />
+          <PushNotificationPrompt />
         </EmailUnreadProvider>
       </ChatPresenceProvider>
     </NotificationsProvider>

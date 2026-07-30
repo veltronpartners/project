@@ -3,7 +3,6 @@ import { ROLE_LABELS } from "@/types";
 import { SignOutButton } from "@/components/shared/SignOutButton";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { DarkModeToggle } from "@/components/shared/DarkModeToggle";
-import { MobileNav } from "@/components/layout/Sidebar";
 import { BackButton } from "@/components/layout/BackButton";
 import {
   Avatar,
@@ -29,9 +28,8 @@ function initials(name: string) {
 
 export function Topbar({ user }: { user: User }) {
   return (
-    <header className="flex min-h-16 items-center justify-between border-b border-border bg-card px-4 pt-[env(safe-area-inset-top)] md:px-6">
+    <header className="hidden min-h-16 items-center justify-between border-b border-border bg-card px-4 pt-[env(safe-area-inset-top)] md:px-6 lg:flex">
       <div className="flex items-center gap-2">
-        <MobileNav role={user.role} />
         <BackButton />
         <div className="text-sm text-text-muted">
           {ROLE_LABELS[user.role]} <span className="hidden text-text-muted/70 sm:inline">· @{user.username}</span>

@@ -47,8 +47,8 @@ export default async function OnboardingTrackerPage() {
 
       <div className="space-y-2">
         <h2 className="font-heading text-sm font-semibold">Account onboarding</h2>
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full text-sm">
+        <div className="overflow-x-hidden lg:overflow-x-auto rounded-md border border-border">
+          <table className="w-full table-fixed text-sm lg:table-auto">
             <thead className="bg-muted/40 text-left text-text-muted">
               <tr>
                 <th className="px-4 py-2 font-medium">Name</th>

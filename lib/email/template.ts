@@ -6,17 +6,18 @@ export type TemplateStyle = "standard" | "formal" | "announcement" | "minimal";
  *  Internal emails are exempt from the branded footer. */
 export function isInternalEmail(to: string): boolean {
   const domain = process.env.COMPANY_EMAIL_DOMAIN ?? "veltronpartners.com";
-  return to.toLowerCase().endsWith(`@${domain}`);
+  const addresses = to.split(",").map((a) => a.trim()).filter(Boolean);
+  return addresses.length > 0 && addresses.every((a) => a.toLowerCase().endsWith(`@${domain}`));
 }
 
 // ─── Shared building blocks ───────────────────────────────────────────────────
 
-function logoBlock(branding: CompanyBranding, bgColor: string): string {
-  const { logo_url, footer_company_name, primary_color } = branding;
+function logoBlock(branding: CompanyBranding, textColor: string): string {
+  const { logo_url, footer_company_name } = branding;
   if (logo_url) {
     return `<img src="${logo_url}" alt="${footer_company_name ?? "Company"}" style="max-height:64px;max-width:240px;object-fit:contain;display:block;margin:0 auto;" />`;
   }
-  return `<span style="font-size:22px;font-weight:bold;color:#ffffff;letter-spacing:0.05em;">${footer_company_name ?? "Veltron Partners"}</span>`;
+  return `<span style="font-size:22px;font-weight:bold;color:${textColor};letter-spacing:0.05em;">${footer_company_name ?? "Veltron Partners"}</span>`;
 }
 
 function mandatoryFooter(branding: CompanyBranding): string {
@@ -72,7 +73,7 @@ function buildStandard(branding: CompanyBranding, bodyHtml: string): string {
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2f2;padding:24px 0;">
 <tr><td>
   <table width="600" cellpadding="0" cellspacing="0" align="center" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08);">
-    <tr><td style="background:${primary_color};padding:28px 32px;text-align:center;">${logoBlock(branding, primary_color)}</td></tr>
+    <tr><td style="background:#ffffff;padding:28px 32px;text-align:center;border-bottom:1px solid #eeeeee;">${logoBlock(branding, primary_color)}</td></tr>
     <tr><td style="padding:36px 32px;color:#1a1a1a;font-size:15px;line-height:1.8;">${bodyHtml}</td></tr>
     <tr><td>${mandatoryFooter(branding)}</td></tr>
   </table>
@@ -114,7 +115,7 @@ function buildAnnouncement(branding: CompanyBranding, bodyHtml: string): string 
 <tr><td>
   <table width="600" cellpadding="0" cellspacing="0" align="center" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10);">
     <tr><td style="background:${primary_color};padding:40px 32px 36px;text-align:center;">
-      ${logoBlock(branding, primary_color)}
+      ${logoBlock(branding, "#ffffff")}
       <div style="margin-top:16px;width:48px;height:3px;background:rgba(255,255,255,0.5);margin-left:auto;margin-right:auto;border-radius:2px;"></div>
     </td></tr>
     <tr><td style="padding:36px 36px 28px;color:#1a1a1a;font-size:15px;line-height:1.8;border-left:4px solid ${primary_color};">${bodyHtml}</td></tr>
